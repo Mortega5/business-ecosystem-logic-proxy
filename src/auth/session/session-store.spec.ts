@@ -56,11 +56,19 @@ describe('AuthSessionStore', () => {
         expect(await call((done) => sessions.get('a', done))).not.toBeNull();
     });
 
+    it('does not write the data of a session that is touched, so what another request saved meanwhile stays', async () => {
+        await call<void>((done) => sessions.set('a', sessionOf({ logins: 'old' }, new Date(clock + 5_000)), done));
+        await call<void>((done) => sessions.set('a', sessionOf({ logins: 'new' }, new Date(clock + 5_000)), done));
+        await call<void>((done) => sessions.touch('a', sessionOf({ logins: 'old' }, new Date(clock + 5_000)), done));
+        expect(await call((done) => sessions.get('a', done))).toMatchObject({ logins: 'new' });
+    });
+
     it('passes on the failure of the store', async () => {
         const failing = {
             get: vi.fn().mockRejectedValue(new Error('down')),
             set: vi.fn().mockRejectedValue(new Error('down')),
-            delete: vi.fn().mockRejectedValue(new Error('down'))
+            delete: vi.fn().mockRejectedValue(new Error('down')),
+            renew: vi.fn().mockRejectedValue(new Error('down'))
         };
         const broken = new AuthSessionStore(failing, 1000);
         await expect(call((done) => broken.get('a', done))).rejects.toThrow('down');

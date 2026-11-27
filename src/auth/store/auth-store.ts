@@ -12,4 +12,6 @@ export abstract class AuthStore {
     abstract set(key: string, value: unknown, ttlMs: number): Promise<void>;
 
     abstract delete(key: string): Promise<void>;
+    /** Moves the end of a value that is there to `ttlMs` from now, without writing the value, so a stale copy cannot overwrite a newer one. */
+    abstract renew(key: string, ttlMs: number): Promise<void>;
 }

@@ -67,6 +67,20 @@ describe('MemoryAuthStore', () => {
         expect(await store.get('a')).toBe(3);
     });
 
+    it('renews the time of a value without changing it, and does not bring back one that has expired', async () => {
+        const { now, advance } = clock();
+        const store = new MemoryAuthStore(10, now);
+        await store.set('k', 'v', 1000);
+        advance(900);
+        await store.renew('k', 1000);
+        advance(900);
+        expect(await store.get('k')).toBe('v');
+        advance(200);
+        await store.renew('k', 1000);
+        expect(await store.get('k')).toBeUndefined();
+        await store.renew('nothing', 1000);
+    });
+
     it('deletes a key, and does not mind one that is not there', async () => {
         const store = new MemoryAuthStore(10);
         await store.set('k', 'v', 1000);

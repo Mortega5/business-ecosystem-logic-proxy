@@ -41,6 +41,13 @@ export class MongoAuthStore extends AuthStore {
         );
     }
 
+    async renew(key: string, ttlMs: number): Promise<void> {
+        // Only the time, and only of what has not expired: an entry that is gone is not brought back
+        await this.model.updateOne(
+            { _id: idOf(key), expiresAt: { $gt: new Date(this.now()) } },
+            { $set: { expiresAt: new Date(this.now() + ttlMs) } }
+        );
+    }
     async delete(key: string): Promise<void> {
         await this.model.deleteOne({ _id: idOf(key) });
     }

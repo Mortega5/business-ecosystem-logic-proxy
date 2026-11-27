@@ -81,6 +81,19 @@ describe('MongoAuthStore', () => {
         expect(await store().get('k')).toBe('w');
     });
 
+    it('renews the time of a value without changing it, and does not bring back one that has expired', async () => {
+        await store().set('k', 'v', 1000);
+        time += 900;
+        await store().renew('k', 1000);
+        time += 900;
+        expect(await store().get('k')).toBe('v');
+        time += 200;
+        await store().renew('k', 1000);
+        expect(await store().get('k')).toBeUndefined();
+        await store().renew('nothing', 1000);
+        expect(await model.countDocuments({})).toBe(1);
+    });
+
     it('deletes a key, and does not mind one that is not there', async () => {
         await store().set('k', 'v', 1000);
         await store().delete('k');

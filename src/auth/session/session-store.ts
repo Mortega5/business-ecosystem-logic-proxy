@@ -38,9 +38,15 @@ export class AuthSessionStore extends Store {
         );
     }
 
-    /** A session that is read stays as long as the cookie says, so a user in use is not logged out. */
+    /**
+     * A session that is read stays as long as the cookie says, so a user in use is not logged out. Only the time is moved:
+     * the data this request read may be older than what another request has saved since, and writing it back would undo that.
+     */
     touch(sid: string, session: SessionData, callback?: (err?: unknown) => void): void {
-        this.set(sid, session, callback);
+        this.store.renew(PREFIX + sid, this.ttlOf(session)).then(
+            () => callback?.(),
+            (err: unknown) => callback?.(err)
+        );
     }
 
     private ttlOf(session: SessionData): number {

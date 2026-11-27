@@ -40,6 +40,13 @@ export class MemoryAuthStore extends AuthStore {
         return Promise.resolve();
     }
 
+    renew(key: string, ttlMs: number): Promise<void> {
+        const entry = this.entries.get(key);
+        if (entry !== undefined && entry.expiresAt > this.now()) {
+            entry.expiresAt = this.now() + ttlMs;
+        }
+        return Promise.resolve();
+    }
     delete(key: string): Promise<void> {
         this.entries.delete(key);
         return Promise.resolve();
