@@ -241,7 +241,7 @@ The `BAE_LP_*` variables of version 11 are read and translated to the keys of th
 | `BAE_LP_PROPAGATE_TOKEN`, `BAE_LP_ALLOW_LOCAL_EORI` | `auth.propagateToken`, `auth.allowLocalEori` | `BAE_AUTH__PROPAGATE_TOKEN`, `BAE_AUTH__ALLOW_LOCAL_EORI` | Anything other than `true` turns the option off |
 | `BAE_LP_OPERATOR_ID` | `operator.id` | `BAE_OPERATOR__ID` | The organisation that operates the marketplace; empty means there is none |
 | `BAE_LP_OAUTH2_ADMIN_ROLE`, `_SELLER_ROLE`, `_CUSTOMER_ROLE`, `_ORG_ADMIN_ROLE`, `_ORG_CERTIFIER_ROLE` | `auth.roles.admin`, `.seller`, `.customer`, `.orgAdmin`, `.certifier` | `BAE_AUTH__ROLES__ADMIN`, `BAE_AUTH__ROLES__SELLER`, `BAE_AUTH__ROLES__CUSTOMER`, `BAE_AUTH__ROLES__ORG_ADMIN`, `BAE_AUTH__ROLES__CERTIFIER` | |
-| `BAE_LP_ENDPOINT_<NAME>_HOST`, `_PORT`, `_PATH`, `_SECURED` | `upstreams.tmforum.apis.<api>` or `upstreams.<name>` | `BAE_UPSTREAMS__TMFORUM__APIS__<API>`, `BAE_UPSTREAMS__<NAME>` | See [Upstreams](#upstreams) for the names. `SECURED=true` sets `scheme: https`. What is not set (host or port) comes from the group; a missing `PATH` means the path version 11 had for that endpoint, which is empty except for `revenue` (`/revenue`) and `invoicing` (`/invoicing`) |
+| `BAE_LP_ENDPOINT_<NAME>_HOST`, `_PORT`, `_PATH`, `_SECURED` | `upstreams.tmforum.apis.<api>` or `upstreams.<name>` | `BAE_UPSTREAMS__TMFORUM__APIS__<API>`, `BAE_UPSTREAMS__<NAME>` | See [Upstreams](#upstreams) for the names. `SECURED=true` sets `scheme: https`. What is not set (host or port) comes from the group; a missing `PATH` leaves the default path of the API as it is |
 
 When none of the `BAE_LP_MONGO_*` variables is set, the default address applies (see `mongo.*` below).
 
@@ -393,8 +393,7 @@ upstreams:
 
 There is no default host: an upstream the application needs and that resolves to no `host` is an error that names the
 keys to set. The `BAE_LP_ENDPOINT_*` variables of version 11 keep working one API at a time, and the host or the port they
-leave out comes from the group. An API that has any of them gets an empty path unless `PATH` says otherwise, as in
-version 11, so a lone `PORT` also drops the default path of the API. Their names are crossed for two APIs:
+leave out comes from the group. An API keeps its default path unless `PATH` says otherwise. Their names are crossed for two APIs:
 `BAE_LP_ENDPOINT_BILLING_*` configures `account` and `BAE_LP_ENDPOINT_CUSTOMER_BILL_*` configures `customerBill`.
 
 ### Security

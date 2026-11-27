@@ -236,9 +236,7 @@ export const legacyPortalDefaults = (): PlainObject => ({
     }
 });
 
-// The host or the port that the variables leave out come from the group. The path is the one of the legacy endpoint,
-// which is empty except for revenue and invoicing, unless PATH says otherwise.
-const LEGACY_DEFAULT_PATHS: Record<string, string> = { REVENUE: '/revenue', INVOICING: '/invoicing' };
+// What the variables leave out (host, port or path) is not set here, so it comes from the group or from the defaults of the configuration
 
 const buildEndpoint =
     (legacyName: string) =>
@@ -252,7 +250,7 @@ const buildEndpoint =
             return undefined;
         }
         return {
-            path: path ?? LEGACY_DEFAULT_PATHS[legacyName] ?? '',
+            ...(path === undefined ? {} : { path }),
             ...(host === undefined ? {} : { host }),
             ...(port === undefined ? {} : { port }),
             ...(secured === undefined ? {} : { scheme: secured === 'true' ? 'https' : 'http' })

@@ -54,7 +54,7 @@ describe('a deployment configured with the legacy endpoint variables', () => {
         expect(() => resolveUpstream(upstreams, 'revenue')).toThrow('has no host');
     });
 
-    it('takes the host or the port a legacy variable leaves out from the group default', () => {
+    it('takes the host, the port or the path a legacy variable leaves out from the group and the defaults', () => {
         const partial = loadStaticConfig({
             defaultsPath: DEFAULTS_PATH,
             env: {
@@ -64,8 +64,8 @@ describe('a deployment configured with the legacy endpoint variables', () => {
                 BAE_LP_ENDPOINT_PARTY_HOST: 'party'
             }
         }).upstreams;
-        expect(resolveUpstream(partial, 'tmforum.catalog').baseUrl).toBe(`http://${TMF}:9090`);
-        expect(resolveUpstream(partial, 'tmforum.party').baseUrl).toBe('http://party:8080');
+        expect(resolveUpstream(partial, 'tmforum.catalog').baseUrl).toBe(`http://${TMF}:9090${PATHS.CATALOG}`);
+        expect(resolveUpstream(partial, 'tmforum.party').baseUrl).toBe(`http://party:8080${PATHS.PARTY}`);
     });
 
     it('lets the new variables win over the legacy ones', () => {

@@ -161,16 +161,16 @@ describe('legacy endpoint variables', () => {
         ]);
     });
 
-    it('turns SECURED into the scheme and gives the path of the legacy endpoint when there is no PATH', () => {
+    it('turns SECURED into the scheme and leaves the path out when there is no PATH, so the default one stays', () => {
         expect(apis(legacyEnvToObject(endpoint('QUOTE', { HOST: 'quote', PORT: '8443', SECURED: 'true' })).values)).toEqual({
-            quote: { host: 'quote', port: '8443', scheme: 'https', path: '' }
+            quote: { host: 'quote', port: '8443', scheme: 'https' }
         });
-        expect(apis(legacyEnvToObject(endpoint('QUOTE', { SECURED: 'no' })).values).quote).toEqual({ scheme: 'http', path: '' });
+        expect(apis(legacyEnvToObject(endpoint('QUOTE', { SECURED: 'no' })).values).quote).toEqual({ scheme: 'http' });
     });
 
     it('translates a lone HOST or PORT, which then inherit the rest from the group', () => {
-        expect(apis(legacyEnvToObject(endpoint('PARTY', { HOST: 'party' })).values).party).toEqual({ host: 'party', path: '' });
-        expect(apis(legacyEnvToObject(endpoint('PARTY', { PORT: '9090' })).values).party).toEqual({ port: '9090', path: '' });
+        expect(apis(legacyEnvToObject(endpoint('PARTY', { HOST: 'party' })).values).party).toEqual({ host: 'party' });
+        expect(apis(legacyEnvToObject(endpoint('PARTY', { PORT: '9090' })).values).party).toEqual({ port: '9090' });
     });
 
     it('keeps the legacy crossed names: BILLING is the account API and CUSTOMER_BILL the customer bill one', () => {
@@ -182,11 +182,11 @@ describe('legacy endpoint variables', () => {
         expect(apis(values).account?.path).toBe('/tmf-api/accountManagement/v4');
     });
 
-    it('keeps the default path the legacy application had for revenue and invoicing', () => {
+    it('does not set a path for revenue or invoicing without PATH, and takes the one that PATH gives', () => {
         expect(legacyEnvToObject(endpoint('REVENUE', { HOST: 'revenue', PORT: '8080' })).values).toEqual({
-            upstreams: { revenue: { host: 'revenue', port: '8080', path: '/revenue' } }
+            upstreams: { revenue: { host: 'revenue', port: '8080' } }
         });
-        expect(apis(legacyEnvToObject(endpoint('INVOICING', { HOST: 'tmf', PORT: '8080' })).values).invoicing?.path).toBe('/invoicing');
+        expect(apis(legacyEnvToObject(endpoint('INVOICING', { HOST: 'tmf', PORT: '8080' })).values).invoicing).toEqual({ host: 'tmf', port: '8080' });
         expect(legacyEnvToObject(endpoint('REVENUE', { HOST: 'revenue', PORT: '8080', PATH: '/other' })).values).toEqual({
             upstreams: { revenue: { host: 'revenue', port: '8080', path: '/other' } }
         });
@@ -210,6 +210,6 @@ describe('legacy endpoint variables', () => {
 
     it('configures the standalone upstreams', () => {
         const { values } = legacyEnvToObject(endpoint('CHARGING', { HOST: 'charging.svc.cluster.local', PORT: '8006' }));
-        expect(values).toEqual({ upstreams: { charging: { host: 'charging.svc.cluster.local', port: '8006', path: '' } } });
+        expect(values).toEqual({ upstreams: { charging: { host: 'charging.svc.cluster.local', port: '8006' } } });
     });
 });
