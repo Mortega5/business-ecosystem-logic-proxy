@@ -1,4 +1,5 @@
 import type { Model } from 'mongoose';
+import { Page, type PageRequest } from './page';
 import { assertSafeFields, assertSafeFilter, Repository, type Filter } from './repository';
 
 const withoutMongoId = <T>(raw: Record<string, unknown>): T => {
@@ -46,5 +47,31 @@ export abstract class MongooseRepository<T extends object> extends Repository<T>
         assertSafeFilter(filter);
         const result = await this.model.deleteMany(filter);
         return result.deletedCount;
+    }
+
+    async page(filter: Filter<T>, request: PageRequest<keyof T & string>): Promise<Page<T>> {
+        assertSafeFilter(filter);
+        assertSafeFields({ [request.sort.field]: true });
+        const [found, total] = await Promise.all([
+            this.model
+                .find(filter)
+                // A collation of strength 2 compares texts without regard to case; the Mongo id breaks a tie in the order they were made
+                .collation({ locale: 'en', strength: 2 })
+                .sort({ [request.sort.field]: request.sort.direction === 'desc' ? -1 : 1, _id: 1 })
+                .skip(request.offset)
+                .limit(request.limit)
+                .lean<Record<string, unknown>[]>(),
+            this.model.countDocuments(filter)
+        ]);
+        return new Page(
+            found.map((raw) => withoutMongoId<T>(raw)),
+            total
+        );
+    }
+
+    async distinct<K extends keyof T & string>(field: K, filter: Filter<T> = {}): Promise<T[K][]> {
+        assertSafeFilter(filter);
+        assertSafeFields({ [field]: true });
+        return (await this.model.distinct(field, filter)) as T[K][];
     }
 }

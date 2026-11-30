@@ -1,4 +1,11 @@
+import { Page, type PageRequest } from '../persistence/page';
 import { assertSafeFields, assertSafeFilter, Repository, type Filter } from '../persistence/repository';
+
+/** How two values of a field sort: numbers as numbers, texts without regard to case (as the collation of the Mongo repository does). */
+const compare = (a: unknown, b: unknown): number =>
+    typeof a === 'number' && typeof b === 'number'
+        ? a - b
+        : String(a ?? '').localeCompare(String(b ?? ''), 'en', { sensitivity: 'accent' });
 
 /** Fake for service tests; follows the same rules as the Mongoose repository, including the filter checks. */
 export class InMemoryRepository<T extends object> extends Repository<T> {
@@ -10,6 +17,8 @@ export class InMemoryRepository<T extends object> extends Repository<T> {
     }
 
     async find(filter: Filter<T> = {}): Promise<T[]> {
+        // Checked before anything is looked at, as the Mongo repository does: with nothing kept a bad filter was not noticed
+        assertSafeFilter(filter);
         return this.entities.filter((entity) => this.matches(entity, filter)).map((entity) => ({ ...entity }));
     }
 
@@ -39,5 +48,25 @@ export class InMemoryRepository<T extends object> extends Repository<T> {
         const before = this.entities.length;
         this.entities = this.entities.filter((entity) => !this.matches(entity, filter));
         return before - this.entities.length;
+    }
+
+    async page(filter: Filter<T>, request: PageRequest<keyof T & string>): Promise<Page<T>> {
+        assertSafeFields({ [request.sort.field]: true });
+        const sign = request.sort.direction === 'desc' ? -1 : 1;
+        // `toSorted` is stable: what sorts the same stays in the order it was made
+        const sorted = (await this.find(filter)).toSorted(
+            (a, b) =>
+                sign *
+                compare(
+                    (a as Record<string, unknown>)[request.sort.field],
+                    (b as Record<string, unknown>)[request.sort.field]
+                )
+        );
+        return new Page(sorted.slice(request.offset, request.offset + request.limit), sorted.length);
+    }
+
+    async distinct<K extends keyof T & string>(field: K, filter: Filter<T> = {}): Promise<T[K][]> {
+        assertSafeFields({ [field]: true });
+        return [...new Set((await this.find(filter)).map((entity) => entity[field]))];
     }
 }
