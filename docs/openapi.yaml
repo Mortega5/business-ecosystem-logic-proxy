@@ -21,6 +21,8 @@ tags:
     description: The dashboards of Superset that the portal embeds.
   - name: blog
     description: The blog, the news and the questions of the marketplace.
+  - name: credentialConfigs
+    description: Templates of credential configuration, private to whoever made them.
   - name: compliance
     description: The compliance certificate of a product and the credential that a certifier uploads for it.
   - name: feedback
@@ -1319,6 +1321,198 @@ paths:
                 $ref: '#/components/schemas/ErrorResult'
               example:
                 error: Blog entry not found
+  /credentialConfigs:
+    get:
+      tags: [credentialConfigs]
+      operationId: listCredentialConfigs
+      summary: The templates of the caller
+      description: |
+        Only while the feature is on (`credentialTemplates.enabled`, or the flag `credentialTemplatesEnabled`); otherwise 404. The caller is who the request acts as: the organisation when `X-Organization` names one, else the user. It answers only their templates, the last saved first.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The templates.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CredentialConfig'
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          description: The feature is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Not found
+    post:
+      tags: [credentialConfigs]
+      operationId: createCredentialConfig
+      summary: Make a template
+      description: |
+        A name and a `config` are needed. The name is free for the owner whatever its case. What is not in the list of fields is ignored, the owner above all: it is always the caller. Using a template is a copy made by the portal; the proxy does not keep which product took it.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialConfigForm'
+      responses:
+        '201':
+          description: The template that was made, at version 1.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CredentialConfig'
+        '400':
+          description: The body is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Validation failed
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          description: The feature is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Not found
+        '409':
+          description: The owner has another template with that name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: There is already a credential configuration with that name
+  /credentialConfigs/{id}:
+    get:
+      tags: [credentialConfigs]
+      operationId: getCredentialConfig
+      summary: A template
+      description: Only if it is the caller's; what somebody else owns is a 404, as if it did not exist.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CredentialConfig'
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          description: There is no such template for the caller, or the feature is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Credential configuration not found
+    put:
+      tags: [credentialConfigs]
+      operationId: replaceCredentialConfig
+      summary: Replace a template
+      description: |
+        The template is replaced whole, with the same fields as to make one (a description that is left out is taken away), and goes up a version. Its id, owner and creation date stay.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialConfigForm'
+      responses:
+        '200':
+          description: The template as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CredentialConfig'
+        '400':
+          description: The body is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Validation failed
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          description: There is no such template for the caller, or the feature is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Credential configuration not found
+        '409':
+          description: The owner has another template with that name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: There is already a credential configuration with that name
+    delete:
+      tags: [credentialConfigs]
+      operationId: deleteCredentialConfig
+      summary: Remove a template
+      description: What was copied from it into a product stays as it is.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: The template is gone.
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          description: There is no such template for the caller, or the feature is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Credential configuration not found
   /domeblog:
     get:
       tags: [blog]
@@ -7419,6 +7613,46 @@ components:
           type: string
         description:
           type: string
+    CredentialConfig:
+      type: object
+      required: [id, name, config, version, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        config:
+          type: object
+          description: The credential configuration, as it was sent. The proxy does not read it.
+          additionalProperties: true
+        version:
+          type: integer
+          description: Starts at 1 and goes up every time the template is replaced.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CredentialConfigForm:
+      type: object
+      required: [name, config]
+      description: |
+        Texts are trimmed; an optional one that is empty is taken away. Fields that are not here are ignored.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        config:
+          type: object
+          description: A JSON object (not a list) of at most 100000 characters once written.
+          additionalProperties: true
     BlogEntry:
       type: object
       required: [_id, title, contentType, tags, date, content]

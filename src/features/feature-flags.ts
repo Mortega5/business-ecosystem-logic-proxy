@@ -32,6 +32,11 @@ export const FEATURES = {
     },
     datasets: { dbName: 'datasetsEnabled', enabled: (c) => c.datasets.enabled, configured: always },
     apiAccess: { dbName: 'apiAccessEnabled', enabled: (c) => c.apiAccess.enabled, configured: always },
+    credentialTemplates: {
+        dbName: 'credentialTemplatesEnabled',
+        enabled: (c) => c.credentialTemplates.enabled,
+        configured: always
+    },
     blueprints: { dbName: 'blueprintsEnabled', enabled: (c) => c.blueprints.enabled, configured: always },
     software: { dbName: 'softwareEnabled', enabled: (c) => c.software.enabled, configured: always },
     blog: { dbName: 'blogEnabled', enabled: (c) => c.blog.enabled, configured: always },

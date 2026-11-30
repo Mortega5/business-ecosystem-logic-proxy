@@ -120,6 +120,9 @@ datasets:
 apiAccess:
   enabled: false
 
+credentialTemplates:
+  enabled: false
+
 blueprints:
   enabled: true
 

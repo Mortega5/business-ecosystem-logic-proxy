@@ -30,7 +30,11 @@ const buildMongoUri = (env: NodeJS.ProcessEnv): string | undefined => {
 
 // With HTTPS the legacy application listens on its own port, which is 443 unless BAE_LP_HTTPS_PORT says otherwise
 const buildPort = (env: NodeJS.ProcessEnv): string | undefined =>
-    env.BAE_LP_HTTPS_ENABLED === 'true' ? (present(env.BAE_LP_HTTPS_PORT) ? env.BAE_LP_HTTPS_PORT : '443') : env.BAE_LP_PORT;
+    env.BAE_LP_HTTPS_ENABLED === 'true'
+        ? present(env.BAE_LP_HTTPS_PORT)
+            ? env.BAE_LP_HTTPS_PORT
+            : '443'
+        : env.BAE_LP_PORT;
 
 const SWITCHES: [string, string][] = [
     ['http.cors.exposeRedirect', 'BAE_LP_CORS_EXPOSE_REDIRECT'],
@@ -41,6 +45,7 @@ const SWITCHES: [string, string][] = [
     ['analytics.enabled', 'BAE_LP_ANALYTICS_ENABLED'],
     ['datasets.enabled', 'BAE_LP_DATASETS_ENABLED'],
     ['apiAccess.enabled', 'BAE_LP_API_ACCESS_ENABLED'],
+    ['credentialTemplates.enabled', 'BAE_LP_CREDENTIAL_TEMPLATES_ENABLED'],
     ['fileService.enabled', 'BAE_LP_FILE_SERVICE_ENABLED'],
     ['dataSpace.enabled', 'BAE_LP_DATASPACE_ENABLED'],
     ['catalogManagement.enabled', 'BAE_LP_CATALOG_MANAGEMENT_ENABLED'],
@@ -148,7 +153,8 @@ const valueRules: LegacyRule[] = VALUES.map(([key, variable]) => ({
 const paymentProviderRule: LegacyRule = {
     key: 'purchase.paymentProvider',
     variables: ['BAE_LP_PAYMENT_PROVIDER'],
-    build: (env) => (present(env.BAE_LP_PAYMENT_PROVIDER) ? env.BAE_LP_PAYMENT_PROVIDER.trim().toLowerCase() || 'none' : undefined)
+    build: (env) =>
+        present(env.BAE_LP_PAYMENT_PROVIDER) ? env.BAE_LP_PAYMENT_PROVIDER.trim().toLowerCase() || 'none' : undefined
 };
 
 const TMFORUM_ENDPOINTS: [string, string][] = [
@@ -213,12 +219,17 @@ const commaListRules: LegacyRule[] = COMMA_LISTS.map(([key, variable]) => ({
 }));
 
 const portalExtraRules: LegacyRule[] = [
-    ...PORTAL_EXTRA_VARIABLES.map(([key, variable]) => ({ key, variables: [variable], build: (env: NodeJS.ProcessEnv) => env[variable] })),
+    ...PORTAL_EXTRA_VARIABLES.map(([key, variable]) => ({
+        key,
+        variables: [variable],
+        build: (env: NodeJS.ProcessEnv) => env[variable]
+    })),
     // The register link of the customers is the register link when it has none of its own
     {
         key: 'portal.extra.domeRegisterCustomer',
         variables: ['BAE_LP_DOME_REGISTER_CUSTOMER', 'BAE_LP_DOME_REGISTER'],
-        build: (env) => (present(env.BAE_LP_DOME_REGISTER_CUSTOMER) ? env.BAE_LP_DOME_REGISTER_CUSTOMER : env.BAE_LP_DOME_REGISTER)
+        build: (env) =>
+            present(env.BAE_LP_DOME_REGISTER_CUSTOMER) ? env.BAE_LP_DOME_REGISTER_CUSTOMER : env.BAE_LP_DOME_REGISTER
     }
 ];
 
@@ -304,12 +315,22 @@ const RULES: LegacyRule[] = [
     { key: 'app.https.caFile', variables: ['BAE_LP_HTTPS_CA'], build: (env) => env.BAE_LP_HTTPS_CA },
     {
         key: 'mongo.uri',
-        variables: ['BAE_LP_MONGO_SERVER', 'BAE_LP_MONGO_PORT', 'BAE_LP_MONGO_DB', 'BAE_LP_MONGO_USER', 'BAE_LP_MONGO_PASS'],
+        variables: [
+            'BAE_LP_MONGO_SERVER',
+            'BAE_LP_MONGO_PORT',
+            'BAE_LP_MONGO_DB',
+            'BAE_LP_MONGO_USER',
+            'BAE_LP_MONGO_PASS'
+        ],
         build: buildMongoUri
     },
     paymentProviderRule,
     // The legacy application searches when it has the address of the engine
-    { key: 'search.enabled', variables: ['BAE_LP_SEARCH_URL'], build: (env) => (present(env.BAE_LP_SEARCH_URL) ? 'true' : undefined) },
+    {
+        key: 'search.enabled',
+        variables: ['BAE_LP_SEARCH_URL'],
+        build: (env) => (present(env.BAE_LP_SEARCH_URL) ? 'true' : undefined)
+    },
     ...switchRules,
     ...offOnlyByFalseRules,
     ...valueRules,
@@ -328,7 +349,7 @@ export const envNameFor = (key: string): string =>
         .join('__')}`;
 
 /** Translates the variables of the legacy application into the keys of the new configuration. */
-export const legacyEnvToObject = (env: NodeJS.ProcessEnv): { values: PlainObject; used: LegacyVariable[] } => {
+export const legacyEnvToObject = (env: NodeJS.ProcessEnv): { values: PlainObject, used: LegacyVariable[] } => {
     const values: PlainObject = {};
     const used: LegacyVariable[] = [];
     for (const rule of RULES) {
