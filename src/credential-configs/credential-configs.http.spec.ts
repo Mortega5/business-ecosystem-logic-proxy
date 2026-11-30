@@ -118,7 +118,16 @@ describe('/credentialConfigs', () => {
     });
 
     it('refuses a body that is not valid (400) and a name the owner already has (409)', async () => {
-        for (const body of [{}, { name: 'A' }, { name: 'A', config: [] }, { name: '', config: CONFIG }]) {
+        for (const body of [
+            {},
+            { name: 'A' },
+            { name: 'A', config: [] },
+            { name: 'A', config: {} },
+            { name: 'A', config: { claims: [] } },
+            { name: 'A', config: { credentialsType: '  ' } },
+            { name: 'A', config: { credentialsType: 5 } },
+            { name: '', config: CONFIG }
+        ]) {
             expect((await call('POST', '', LOGGED_IN, body)).status, JSON.stringify(body)).toBe(400);
         }
         await make('Operator');
@@ -152,6 +161,52 @@ describe('/credentialConfigs', () => {
 
         expect((await call('DELETE', `/${id}`)).status).toBe(204);
         expect((await call('GET', `/${id}`)).status).toBe(404);
+    });
+
+    it('says how many templates there are in X-Total-Count and gives the page asked for', async () => {
+        for (const name of ['d', 'a', 'c', 'b', 'e']) {
+            await make(name);
+        }
+
+        const second = await call('GET', '?sort=name&limit=2&offset=2');
+
+        expect(second.status).toBe(200);
+        expect(second.headers.get('x-total-count')).toBe('5');
+        expect(((await second.json()) as { name: string }[]).map((template) => template.name)).toEqual(['c', 'd']);
+    });
+
+    it('sorts, and keeps only the kind of credential asked for', async () => {
+        const typed = async (name: string, credentialsType: string) =>
+            call('POST', '', LOGGED_IN, { name, config: { credentialsType } });
+        await typed('Bravo', 'Zeta');
+        await typed('alpha', 'Alpha');
+        await typed('Charlie', 'Zeta');
+        const names = async (query: string) =>
+            ((await (await call('GET', query)).json()) as { name: string }[]).map((template) => template.name);
+
+        expect(await names('?sort=-name')).toEqual(['Charlie', 'Bravo', 'alpha']);
+        expect(await names('?sort=credentialsType')).toEqual(['alpha', 'Bravo', 'Charlie']);
+        expect(await names('?sort=name&credentialsType=Zeta')).toEqual(['Bravo', 'Charlie']);
+        const filtered = await call('GET', '?credentialsType=Zeta');
+        expect(filtered.headers.get('x-total-count')).toBe('2');
+    });
+
+    it('tells the kinds of credential of the templates of the caller, and only theirs', async () => {
+        await call('POST', '', LOGGED_IN, { name: 'One', config: { credentialsType: 'B' } });
+        await call('POST', '', LOGGED_IN, { name: 'Two', config: { credentialsType: 'A' } });
+        await call('POST', '', AS_ORGANISATION, { name: 'Org', config: { credentialsType: 'Z' } });
+
+        const res = await call('GET', '/types');
+
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual(['A', 'B']);
+        expect(await (await call('GET', '/types', AS_ORGANISATION)).json()).toEqual(['Z']);
+    });
+
+    it('answers 400 to a query that is not valid', async () => {
+        for (const query of ['?limit=0', '?limit=201', '?offset=-1', '?sort=ownerId', '?limit=x']) {
+            expect((await call('GET', query)).status, query).toBe(400);
+        }
     });
 
     it('answers 400 to a replace that is not valid and 409 to a name that another template has', async () => {

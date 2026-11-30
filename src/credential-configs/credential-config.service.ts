@@ -1,7 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DomainError, NotFoundError } from '../common/domain-error';
-import { viewOf, type CredentialConfigForm, type CredentialConfigView } from './credential-config-form';
+import type { Page } from '../persistence/page';
+import {
+    credentialTypeOf,
+    viewOf,
+    type CredentialConfigForm,
+    type CredentialConfigListQuery,
+    type CredentialConfigView
+} from './credential-config-form';
 import { CredentialConfigRepository } from './credential-config.repository';
 
 /**
@@ -12,9 +19,20 @@ import { CredentialConfigRepository } from './credential-config.repository';
 export class CredentialConfigService {
     constructor(private readonly kept: CredentialConfigRepository) {}
 
-    async list(ownerId: string): Promise<CredentialConfigView[]> {
-        const all = await this.kept.find({ ownerId });
-        return all.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(viewOf);
+    /** One page of the templates of the owner, in the order asked for, with how many there are in all (of the kind asked for, if one is). */
+    async list(ownerId: string, query: CredentialConfigListQuery): Promise<Page<CredentialConfigView>> {
+        const page = await this.kept.page(
+            { ownerId, ...(query.credentialsType === undefined ? {} : { credentialsType: query.credentialsType }) },
+            { sort: query.sort, offset: query.offset, limit: query.limit }
+        );
+        return page.map(viewOf);
+    }
+
+    /** The kinds of credential that the templates of the owner have, once each and without the empty one: what the list can be filtered by. */
+    async types(ownerId: string): Promise<string[]> {
+        return (await this.kept.distinct('credentialsType', { ownerId }))
+            .filter((type) => type !== '')
+            .toSorted((a, b) => a.localeCompare(b, 'en', { sensitivity: 'accent' }));
     }
 
     async get(ownerId: string, id: string): Promise<CredentialConfigView> {
@@ -31,6 +49,7 @@ export class CredentialConfigService {
                 name: form.name,
                 ...(form.description === undefined ? {} : { description: form.description }),
                 configJson: JSON.stringify(form.config),
+                credentialsType: credentialTypeOf(form.config),
                 version: 1,
                 createdAt: now,
                 updatedAt: now
@@ -49,6 +68,7 @@ export class CredentialConfigService {
                 // An unset field is not removed by a merge, so a description that is left out is kept as the empty text
                 description: form.description ?? '',
                 configJson: JSON.stringify(form.config),
+                credentialsType: credentialTypeOf(form.config),
                 version: current.version + 1,
                 updatedAt: new Date().toISOString()
             }

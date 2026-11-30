@@ -1327,20 +1327,61 @@ paths:
       operationId: listCredentialConfigs
       summary: The templates of the caller
       description: |
-        Only while the feature is on (`credentialTemplates.enabled`, or the flag `credentialTemplatesEnabled`); otherwise 404. The caller is who the request acts as: the organisation when `X-Organization` names one, else the user. It answers only their templates, the last saved first.
+        Only while the feature is on (`credentialTemplates.enabled`, or the flag `credentialTemplatesEnabled`); otherwise 404. The caller is who the request acts as: the organisation when `X-Organization` names one, else the user. It answers one page of only their templates, the last saved first unless `sort` says otherwise; `X-Total-Count` is how many there are in all (of the kind asked for, when `credentialsType` is). Texts sort without regard to case.
       security:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/RequestId'
+        - name: limit
+          in: query
+          description: How many templates a page has, from 1 to 200.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 20
+        - name: offset
+          in: query
+          description: How many templates are skipped.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: sort
+          in: query
+          description: What to sort by, with `-` before it to go down.
+          schema:
+            type: string
+            enum: [name, -name, credentialsType, -credentialsType, updatedAt, -updatedAt]
+            default: -updatedAt
+        - name: credentialsType
+          in: query
+          description: Keeps only the templates whose configuration is for this kind of credential, exactly.
+          schema:
+            type: string
+            maxLength: 200
       responses:
         '200':
-          description: The templates.
+          description: The page of templates.
+          headers:
+            X-Total-Count:
+              description: How many templates there are in all, not only in this page.
+              schema:
+                type: integer
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/CredentialConfig'
+        '400':
+          description: A parameter is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Validation failed
         '401':
           $ref: '#/components/responses/NotAuthenticated'
         '404':
@@ -1400,6 +1441,36 @@ paths:
                 $ref: '#/components/schemas/ErrorResult'
               example:
                 error: There is already a credential configuration with that name
+  /credentialConfigs/types:
+    get:
+      tags: [credentialConfigs]
+      operationId: listCredentialConfigTypes
+      summary: The kinds of credential of the templates of the caller
+      description: |
+        The `credentialsType` that the caller's templates have, once each and without the empty one, sorted: what the list can be filtered by. Only their templates, and only while the feature is on.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The kinds of credential.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          description: The feature is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Not found
   /credentialConfigs/{id}:
     get:
       tags: [credentialConfigs]
@@ -7615,7 +7686,7 @@ components:
           type: string
     CredentialConfig:
       type: object
-      required: [id, name, config, version, createdAt, updatedAt]
+      required: [id, name, config, credentialsType, version, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -7625,8 +7696,11 @@ components:
           type: string
         config:
           type: object
-          description: The credential configuration, as it was sent. The proxy does not read it.
+          description: The credential configuration, as it was sent. The proxy does not read it, except for its `credentialsType`.
           additionalProperties: true
+        credentialsType:
+          type: string
+          description: The `credentialsType` of `config`, kept apart so that the list can be filtered and sorted by it. Empty when the configuration has none. It is derived, never sent.
         version:
           type: integer
           description: Starts at 1 and goes up every time the template is replaced.
@@ -7651,7 +7725,14 @@ components:
           maxLength: 500
         config:
           type: object
-          description: A JSON object (not a list) of at most 100000 characters once written.
+          description: |
+            A JSON object (not a list) of at most 100000 characters once written. It has to say what kind of credential it is for: `credentialsType`, a text that is not empty (at most 200 characters, trimmed). Nothing else is asked of it.
+          required: [credentialsType]
+          properties:
+            credentialsType:
+              type: string
+              minLength: 1
+              maxLength: 200
           additionalProperties: true
     BlogEntry:
       type: object

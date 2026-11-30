@@ -1,12 +1,14 @@
-import { All, Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, UseInterceptors } from '@nestjs/common';
+import { All, Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Req, UseInterceptors } from '@nestjs/common';
 import type { Request } from 'express';
 import { NotFoundError } from '../common/domain-error';
+import { PageHeaderInterceptor } from '../common/paging/page-header.interceptor';
+import type { Page } from '../persistence/page';
 import { RequireFeature } from '../features/require-feature';
 import { BodyTextInterceptor } from '../tmf/body-text.interceptor';
 import { JsonObjectBodyPipe } from '../tmf/json-body.pipe';
 import { parseRequest } from '../tmf/schemas/parse';
 import type { UpstreamUser } from '../tmf/upstream-headers';
-import { credentialConfigForm, type CredentialConfigView } from './credential-config-form';
+import { credentialConfigForm, credentialConfigListQuery, type CredentialConfigView } from './credential-config-form';
 import { CredentialConfigService } from './credential-config.service';
 
 /** The owner of what a request makes or reads: who it acts as. The route is private, so the authentication has put the user there. */
@@ -17,14 +19,21 @@ const ownerOf = (req: Request): string => (req as Request & { user: UpstreamUser
  * a template is private to its owner. Anything else under it is closed.
  */
 @RequireFeature('credentialTemplates')
-@UseInterceptors(BodyTextInterceptor)
+@UseInterceptors(BodyTextInterceptor, PageHeaderInterceptor)
 @Controller('credentialConfigs')
 export class CredentialConfigController {
     constructor(private readonly templates: CredentialConfigService) {}
 
+    /** One page, as `limit`, `offset`, `sort` and `credentialsType` ask; the interceptor puts how many there are in all in `X-Total-Count`. */
     @Get()
-    list(@Req() req: Request): Promise<CredentialConfigView[]> {
-        return this.templates.list(ownerOf(req));
+    async list(@Req() req: Request, @Query() query: Record<string, unknown>): Promise<Page<CredentialConfigView>> {
+        return this.templates.list(ownerOf(req), parseRequest(credentialConfigListQuery, query, 'Validation failed'));
+    }
+
+    /** The kinds of credential of the templates of the caller: what the list can be filtered by. It goes before `:id`, which would take it. */
+    @Get('types')
+    types(@Req() req: Request): Promise<string[]> {
+        return this.templates.types(ownerOf(req));
     }
 
     @Get(':id')
