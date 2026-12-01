@@ -8,6 +8,7 @@ import { LoggingModule } from '../../logging/logging.module';
 import { AS_SELLER, useFakeLogin, LOGGED_IN } from '../../testing/fake-login';
 import { FakeUpstream } from '../../testing/fake-upstream';
 import { CatalogDefaults } from '../catalog/catalog-defaults';
+import { SUPPORT_SPECIFICATION } from './software-rules';
 import { SoftwareModule } from './software.module';
 
 const upstream = new FakeUpstream();
@@ -34,11 +35,39 @@ interface Seen {
 }
 
 const reply = (body: unknown, status = 200): Reply => ({ status, body: JSON.stringify(body) });
-const software = (extra: object = {}) => ({ id: 'sw-1', '@type': 'SoftwareSpecification', name: 'App', lifecycleStatus: 'Launched', softwareSupportPackage: { id: 'pkg-1' }, relatedParty: [SELLER], ...extra });
-const creation = (extra: object = {}) => JSON.stringify({ '@type': 'SoftwareSpecification', name: 'App', resourceCharacteristic: HELM, relatedParty: [SELLER], ...extra });
+const software = (extra: object = {}) => ({
+    id: 'sw-1',
+    '@type': 'SoftwareSpecification',
+    name: 'App',
+    lifecycleStatus: 'Launched',
+    softwareSupportPackage: { id: 'pkg-1' },
+    relatedParty: [SELLER],
+    ...extra
+});
+const creation = (extra: object = {}) =>
+    JSON.stringify({
+        '@type': 'SoftwareSpecification',
+        name: 'App',
+        resourceCharacteristic: HELM,
+        relatedParty: [SELLER],
+        ...extra
+    });
 
 // What the API says to each request of the proxy
-let world: Record<'current' | 'currentPackage' | 'supportSpecs' | 'supportSpecCreate' | 'packageCreate' | 'specCreate' | 'specPatch' | 'packagePatch' | 'packageDelete' | 'dependents' | 'packages', Reply>;
+let world: Record<
+    | 'current'
+    | 'currentPackage'
+    | 'supportSpecs'
+    | 'supportSpecCreate'
+    | 'packageCreate'
+    | 'specCreate'
+    | 'specPatch'
+    | 'packagePatch'
+    | 'packageDelete'
+    | 'dependents'
+    | 'packages',
+    Reply
+>;
 let listDelay: number;
 let seen: Seen[];
 let app: NestExpressApplication;
@@ -50,20 +79,33 @@ const answer = (request: Seen): Reply => {
         if (request.method === 'GET') {
             return world.supportSpecs;
         }
-        return (JSON.parse(request.body) as { '@type'?: string })['@type'] === SUPPORT_TYPE ? world.supportSpecCreate : world.specCreate;
+        return (JSON.parse(request.body) as { '@type'?: string })['@type'] === SUPPORT_TYPE
+            ? world.supportSpecCreate
+            : world.specCreate;
     }
     if (path === '/resource') {
-        return request.method === 'POST' ? world.packageCreate : query.includes('resourceSpecification.id=') ? world.dependents : world.packages;
+        return request.method === 'POST'
+            ? world.packageCreate
+            : query.includes('resourceSpecification.id=')
+              ? world.dependents
+              : world.packages;
     }
     if (path.startsWith('/resourceSpecification/')) {
         return request.method === 'GET' ? world.current : world.specPatch;
     }
-    return request.method === 'GET' ? world.currentPackage : request.method === 'PATCH' ? world.packagePatch : world.packageDelete;
+    return request.method === 'GET'
+        ? world.currentPackage
+        : request.method === 'PATCH'
+          ? world.packagePatch
+          : world.packageDelete;
 };
 
 beforeAll(async () => {
     await upstream.start();
-    Object.assign(process.env, { BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1', BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port) });
+    Object.assign(process.env, {
+        BAE_UPSTREAMS__TMFORUM__HOST: '127.0.0.1',
+        BAE_UPSTREAMS__TMFORUM__PORT: String(upstream.port)
+    });
     app = await createApp(Root);
     useFakeLogin(app);
     await app.listen(0);
@@ -83,7 +125,14 @@ beforeEach(() => {
     world = {
         current: reply(software()),
         currentPackage: reply({ id: 'pkg-1', '@type': 'SoftwareSupportPackage', relatedParty: [SELLER] }),
-        supportSpecs: reply([{ id: 'spec-global', name: SUPPORT_NAME, '@type': SUPPORT_TYPE }]),
+        supportSpecs: reply([
+            {
+                id: 'spec-global',
+                name: SUPPORT_NAME,
+                '@type': SUPPORT_TYPE,
+                resourceSpecCharacteristic: SUPPORT_SPECIFICATION.resourceSpecCharacteristic
+            }
+        ]),
         supportSpecCreate: reply({ id: 'spec-global' }, 201),
         packageCreate: reply({ id: 'pkg-1' }, 201),
         specCreate: reply({ id: 'sw-1' }, 201),
@@ -106,14 +155,24 @@ beforeEach(() => {
     });
 });
 
-const call = (path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) =>
-    fetch(`${url}/software${path}`, { method: init.method ?? 'GET', headers: init.headers ?? {}, ...(init.body === undefined ? {} : { body: init.body }) });
+const call = (path: string, init: { method?: string, headers?: Record<string, string>, body?: string } = {}) =>
+    fetch(`${url}/software${path}`, {
+        method: init.method ?? 'GET',
+        headers: init.headers ?? {},
+        ...(init.body === undefined ? {} : { body: init.body })
+    });
 const seller = { ...AS_SELLER, ...JSON_HEADERS };
-const steps = (): string[] => seen.map((request) => `${request.method} ${(request.url ?? '').slice(BASE.length).split('?')[0]}`);
-const bodyOf = (step: string): unknown => JSON.parse(seen.find((request) => `${request.method} ${(request.url ?? '').slice(BASE.length).split('?')[0]}` === step)?.body ?? 'null');
+const steps = (): string[] =>
+    seen.map((request) => `${request.method} ${(request.url ?? '').slice(BASE.length).split('?')[0]}`);
+const bodyOf = (step: string): unknown =>
+    JSON.parse(
+        seen.find((request) => `${request.method} ${(request.url ?? '').slice(BASE.length).split('?')[0]}` === step)
+            ?.body ?? 'null'
+    );
 const create = (body: string) => call('/resourceSpecification', { method: 'POST', headers: seller, body });
 const change = (body: string) => call('/resourceSpecification/sw-1', { method: 'PATCH', headers: seller, body });
-const retire = (headers: Record<string, string> = AS_SELLER) => call('/resourceSpecification/sw-1', { method: 'DELETE', headers });
+const retire = (headers: Record<string, string> = AS_SELLER) =>
+    call('/resourceSpecification/sw-1', { method: 'DELETE', headers });
 
 describe('the creation of a software specification', () => {
     it('makes its support package from the global specification and gives the specification the package, with the characteristics in it', async () => {
@@ -121,7 +180,9 @@ describe('the creation of a software specification', () => {
 
         expect(res.status).toBe(201);
         expect(steps()).toEqual(['GET /resourceSpecification', 'POST /resource', 'POST /resourceSpecification']);
-        expect(seen[0]?.url).toBe(`${BASE}/resourceSpecification?%40type=${SUPPORT_TYPE}&name=${encodeURIComponent(SUPPORT_NAME).replaceAll('%20', '+')}&limit=100`);
+        expect(seen[0]?.url).toBe(
+            `${BASE}/resourceSpecification?%40type=${SUPPORT_TYPE}&name=${encodeURIComponent(SUPPORT_NAME).replaceAll('%20', '+')}&limit=100`
+        );
         expect(bodyOf('POST /resource')).toEqual({
             name: 'Software Support Package for App',
             '@type': 'SoftwareSupportPackage',
@@ -132,15 +193,29 @@ describe('the creation of a software specification', () => {
             resourceCharacteristic: HELM,
             relatedParty: [NORMALIZED]
         });
-        expect(bodyOf('POST /resourceSpecification')).toEqual({ '@type': 'SoftwareSpecification', name: 'App', softwareSupportPackage: { id: 'pkg-1' }, relatedParty: [NORMALIZED] });
+        expect(bodyOf('POST /resourceSpecification')).toEqual({
+            '@type': 'SoftwareSpecification',
+            name: 'App',
+            softwareSupportPackage: { id: 'pkg-1' },
+            relatedParty: [NORMALIZED]
+        });
     });
 
     it('creates the global specification the first time, launched', async () => {
         world.supportSpecs = reply([]);
         await create(creation());
 
-        expect(steps()).toEqual(['GET /resourceSpecification', 'POST /resourceSpecification', 'POST /resource', 'POST /resourceSpecification']);
-        expect(bodyOf('POST /resourceSpecification')).toMatchObject({ name: SUPPORT_NAME, '@type': SUPPORT_TYPE, lifecycleStatus: 'Launched' });
+        expect(steps()).toEqual([
+            'GET /resourceSpecification',
+            'POST /resourceSpecification',
+            'POST /resource',
+            'POST /resourceSpecification'
+        ]);
+        expect(bodyOf('POST /resourceSpecification')).toMatchObject({
+            name: SUPPORT_NAME,
+            '@type': SUPPORT_TYPE,
+            lifecycleStatus: 'Launched'
+        });
         expect(JSON.parse(seen[2]?.body ?? 'null')).toMatchObject({ resourceSpecification: { id: 'spec-global' } });
     });
 
@@ -158,7 +233,12 @@ describe('the creation of a software specification', () => {
         const results = await Promise.all([create(creation({ name: 'One' })), create(creation({ name: 'Two' }))]);
 
         expect(results.map((res) => res.status)).toEqual([201, 201]);
-        const globals = seen.filter((request) => request.method === 'POST' && request.url === `${BASE}/resourceSpecification` && request.body.includes(SUPPORT_TYPE));
+        const globals = seen.filter(
+            (request) =>
+                request.method === 'POST' &&
+                request.url === `${BASE}/resourceSpecification` &&
+                request.body.includes(SUPPORT_TYPE)
+        );
         expect(globals).toHaveLength(1);
     });
 
@@ -177,7 +257,9 @@ describe('the creation of a software specification', () => {
         const res = await create(creation());
 
         expect(res.status).toBe(502);
-        expect(await res.json()).toEqual({ error: 'The resource spec could not be created and the support package pkg-1 that was made for it could not be removed' });
+        expect(await res.json()).toEqual({
+            error: 'The resource spec could not be created and the support package pkg-1 that was made for it could not be removed'
+        });
     });
 
     it('does not create the specification when the package cannot be made', async () => {
@@ -190,7 +272,11 @@ describe('the creation of a software specification', () => {
     });
 
     it.each([
-        ['cannot be looked for', () => (world.supportSpecs = reply({}, 500)), 'It was impossible to check if the software support package spec already exists'],
+        [
+            'cannot be looked for',
+            () => (world.supportSpecs = reply({}, 500)),
+            'It was impossible to check if the software support package spec already exists'
+        ],
         [
             'cannot be created',
             () => {
@@ -226,7 +312,11 @@ describe('the creation of a software specification', () => {
     });
 
     it('is for a seller', async () => {
-        const res = await call('/resourceSpecification', { method: 'POST', headers: { ...LOGGED_IN, ...JSON_HEADERS }, body: creation({ relatedParty: [{ id: 'p-ana', role: 'Seller' }] }) });
+        const res = await call('/resourceSpecification', {
+            method: 'POST',
+            headers: { ...LOGGED_IN, ...JSON_HEADERS },
+            body: creation({ relatedParty: [{ id: 'p-ana', role: 'Seller' }] })
+        });
         expect(res.status).toBe(403);
         expect(seen).toEqual([]);
     });
@@ -234,12 +324,29 @@ describe('the creation of a software specification', () => {
 
 describe('the deployment definition', () => {
     it.each([
-        ['has no type', [{ name: 'deploymentDefinition', value: { properties: {} } }], 'deploymentDefinition must contain a type and a properties object'],
-        ['has no properties', [{ name: 'deploymentDefinition', value: { type: 'docker' } }], 'deploymentDefinition must contain a type and a properties object'],
-        ['has properties that are not an object', [{ name: 'deploymentDefinition', value: { type: 'docker', properties: 'x' } }], 'deploymentDefinition must contain a type and a properties object'],
+        [
+            'has no type',
+            [{ name: 'deploymentDefinition', value: { properties: {} } }],
+            'deploymentDefinition must contain a type and a properties object'
+        ],
+        [
+            'has no properties',
+            [{ name: 'deploymentDefinition', value: { type: 'docker' } }],
+            'deploymentDefinition must contain a type and a properties object'
+        ],
+        [
+            'has properties that are not an object',
+            [{ name: 'deploymentDefinition', value: { type: 'docker', properties: 'x' } }],
+            'deploymentDefinition must contain a type and a properties object'
+        ],
         [
             'is a chart with the name of the release',
-            [{ name: 'deploymentDefinition', value: { type: 'helm', properties: { releaseName: 'x', namespace: 'y' } } }],
+            [
+                {
+                    name: 'deploymentDefinition',
+                    value: { type: 'helm', properties: { releaseName: 'x', namespace: 'y' } }
+                }
+            ],
             'deploymentDefinition.properties must not contain releaseName or namespace: the release identity is chosen per deployment and travels in the deployment order, not in the package'
         ]
     ])('is refused with 422 when it %s, and nothing is made', async (_name, resourceCharacteristic, error) => {
@@ -259,7 +366,20 @@ describe('the deployment definition', () => {
     });
 
     it('lets a docker definition, and characteristics with none, through', async () => {
-        expect((await create(creation({ resourceCharacteristic: [{ name: 'deploymentDefinition', value: { type: 'docker', properties: { releaseName: 'fine' } } }] }))).status).toBe(201);
+        expect(
+            (
+                await create(
+                    creation({
+                        resourceCharacteristic: [
+                            {
+                                name: 'deploymentDefinition',
+                                value: { type: 'docker', properties: { releaseName: 'fine' } }
+                            }
+                        ]
+                    })
+                )
+            ).status
+        ).toBe(201);
         expect((await create(creation({ resourceCharacteristic: [{ name: 'other', value: 'x' }] }))).status).toBe(201);
     });
 });
@@ -269,7 +389,11 @@ describe('the change of a software specification', () => {
         const res = await change(JSON.stringify({ name: 'Renamed', resourceCharacteristic: HELM }));
 
         expect(res.status).toBe(200);
-        expect(steps()).toEqual(['GET /resourceSpecification/sw-1', 'PATCH /resourceSpecification/sw-1', 'PATCH /resource/pkg-1']);
+        expect(steps()).toEqual([
+            'GET /resourceSpecification/sw-1',
+            'PATCH /resourceSpecification/sw-1',
+            'PATCH /resource/pkg-1'
+        ]);
         expect(bodyOf('PATCH /resourceSpecification/sw-1')).toEqual({ name: 'Renamed' });
         expect(bodyOf('PATCH /resource/pkg-1')).toEqual({ resourceCharacteristic: HELM });
     });
@@ -279,7 +403,9 @@ describe('the change of a software specification', () => {
         const res = await change(JSON.stringify({ resourceCharacteristic: HELM }));
 
         expect(res.status).toBe(502);
-        expect(await res.json()).toEqual({ error: 'The software specification was updated but its characteristics could not be saved in the support package' });
+        expect(await res.json()).toEqual({
+            error: 'The software specification was updated but its characteristics could not be saved in the support package'
+        });
     });
 
     it('does not touch the package when the specification cannot be changed', async () => {
@@ -302,7 +428,13 @@ describe('the change of a software specification', () => {
     });
 
     it('checks the deployment definition and the owners, which v11 did not check for software', async () => {
-        const definition = await change(JSON.stringify({ resourceCharacteristic: [{ name: 'deploymentDefinition', value: { type: 'helm', properties: { namespace: 'x' } } }] }));
+        const definition = await change(
+            JSON.stringify({
+                resourceCharacteristic: [
+                    { name: 'deploymentDefinition', value: { type: 'helm', properties: { namespace: 'x' } } }
+                ]
+            })
+        );
         expect(definition.status).toBe(422);
 
         const owners = await change(JSON.stringify({ relatedParty: [{ id: 'p-other', role: 'Seller' }] }));
@@ -317,12 +449,20 @@ describe('the change of a software specification', () => {
     });
 
     it('is not retired while a resource made from it is not retired, and says which', async () => {
-        world.dependents = reply([{ id: 'res-1', lifecycleStatus: 'Launched' }, { id: 'res-2', lifecycleStatus: 'Retired' }, { id: 'res-3' }]);
+        world.dependents = reply([
+            { id: 'res-1', lifecycleStatus: 'Launched' },
+            { id: 'res-2', lifecycleStatus: 'Retired' },
+            { id: 'res-3' }
+        ]);
         const res = await change('{"lifecycleStatus":"Retired"}');
 
         expect(res.status).toBe(409);
-        expect(await res.json()).toEqual({ error: 'Cannot retire a resource spec without retiring all resources linked with it (blocked by resources res-1, res-3)' });
-        expect(seen[1]?.url).toBe(`${BASE}/resource?resourceSpecification.id=sw-1&fields=lifecycleStatus&limit=100&offset=0`);
+        expect(await res.json()).toEqual({
+            error: 'Cannot retire a resource spec without retiring all resources linked with it (blocked by resources res-1, res-3)'
+        });
+        expect(seen[1]?.url).toBe(
+            `${BASE}/resource?resourceSpecification.id=sw-1&fields=lifecycleStatus&limit=100&offset=0`
+        );
         expect(steps()).not.toContain('PATCH /resourceSpecification/sw-1');
     });
 });
@@ -332,7 +472,12 @@ describe('the retirement of a software specification', () => {
         const res = await retire();
 
         expect(res.status).toBe(200);
-        expect(steps()).toEqual(['GET /resourceSpecification/sw-1', 'GET /resource', 'PATCH /resource/pkg-1', 'PATCH /resourceSpecification/sw-1']);
+        expect(steps()).toEqual([
+            'GET /resourceSpecification/sw-1',
+            'GET /resource',
+            'PATCH /resource/pkg-1',
+            'PATCH /resourceSpecification/sw-1'
+        ]);
         expect(bodyOf('PATCH /resource/pkg-1')).toEqual({ resourceStatus: 'suspended', usageState: 'idle' });
         expect(bodyOf('PATCH /resourceSpecification/sw-1')).toEqual({ lifecycleStatus: 'Retired' });
     });
@@ -352,14 +497,17 @@ describe('the retirement of a software specification', () => {
         upstream.answer((res) => {
             const request = upstream.seen as Seen;
             seen.push({ method: request.method, url: request.url, body: request.body });
-            const failing = request.method === 'PATCH' && request.url?.includes('/resource/') === true && (packagePatches += 1) > 1;
+            const failing =
+                request.method === 'PATCH' && request.url?.includes('/resource/') === true && (packagePatches += 1) > 1;
             const { status, body } = failing ? reply({}, 500) : answer(request);
             upstream.json(res, status, body);
         });
         const res = await retire();
 
         expect(res.status).toBe(502);
-        expect(await res.json()).toEqual({ error: 'The resource spec could not be retired and the support package pkg-1 could not be made available again' });
+        expect(await res.json()).toEqual({
+            error: 'The resource spec could not be retired and the support package pkg-1 could not be made available again'
+        });
     });
 
     it('does not retire the specification when the package cannot be suspended', async () => {
@@ -374,7 +522,11 @@ describe('the retirement of a software specification', () => {
     it('retires a specification that has no package', async () => {
         world.current = reply(software({ softwareSupportPackage: undefined }));
         expect((await retire()).status).toBe(200);
-        expect(steps()).toEqual(['GET /resourceSpecification/sw-1', 'GET /resource', 'PATCH /resourceSpecification/sw-1']);
+        expect(steps()).toEqual([
+            'GET /resourceSpecification/sw-1',
+            'GET /resource',
+            'PATCH /resourceSpecification/sw-1'
+        ]);
     });
 
     it('waits for the resources that are made from it', async () => {
@@ -388,7 +540,10 @@ describe('the retirement of a software specification', () => {
 
 describe('the specifications as the portal reads them', () => {
     it('are listed for the seller, with the party and its role added last', async () => {
-        await call('/resourceSpecification?%40type=SoftwareSpecification&lifecycleStatus=Active&relatedParty.id=p-victim', { headers: AS_SELLER });
+        await call(
+            '/resourceSpecification?%40type=SoftwareSpecification&lifecycleStatus=Active&relatedParty.id=p-victim',
+            { headers: AS_SELLER }
+        );
         expect([...new URL(`http://x${seen[0]?.url ?? ''}`).searchParams.entries()]).toEqual([
             ['@type', 'SoftwareSpecification'],
             ['lifecycleStatus', 'Active'],
@@ -410,7 +565,10 @@ describe('the support packages', () => {
     const owned = { id: 'pkg-1', '@type': 'SoftwareSupportPackage', relatedParty: [SELLER] };
 
     it('are listed for the seller who owns them', async () => {
-        await call('/resource?resourceStatus=available&%40type=SoftwareSupportPackage&limit=6&relatedParty.id=p-victim', { headers: AS_SELLER });
+        await call(
+            '/resource?resourceStatus=available&%40type=SoftwareSupportPackage&limit=6&relatedParty.id=p-victim',
+            { headers: AS_SELLER }
+        );
         expect([...new URL(`http://x${seen[0]?.url ?? ''}`).searchParams.entries()].slice(-2)).toEqual([
             ['relatedParty.id', 'p-shop'],
             ['relatedParty.role', 'Seller']
@@ -429,25 +587,48 @@ describe('the support packages', () => {
     });
 
     it('are created by a seller as their own, with the deployment definition checked', async () => {
-        const body = JSON.stringify({ name: 'Package', '@type': 'SoftwareSupportPackage', resourceCharacteristic: HELM, relatedParty: [SELLER] });
+        const body = JSON.stringify({
+            name: 'Package',
+            '@type': 'SoftwareSupportPackage',
+            resourceCharacteristic: HELM,
+            relatedParty: [SELLER]
+        });
         const res = await call('/resource', { method: 'POST', headers: seller, body });
 
         expect(res.status).toBe(201);
         expect(steps()).toEqual(['POST /resource']);
         expect(bodyOf('POST /resource')).toMatchObject({ name: 'Package', relatedParty: [NORMALIZED] });
 
-        const bad = await call('/resource', { method: 'POST', headers: seller, body: JSON.stringify({ name: 'Package', resourceCharacteristic: [{ name: 'deploymentDefinition', value: {} }], relatedParty: [SELLER] }) });
+        const bad = await call('/resource', {
+            method: 'POST',
+            headers: seller,
+            body: JSON.stringify({
+                name: 'Package',
+                resourceCharacteristic: [{ name: 'deploymentDefinition', value: {} }],
+                relatedParty: [SELLER]
+            })
+        });
         expect(bad.status).toBe(422);
     });
 
     it('are changed by their owner after reading them, and never by somebody else', async () => {
         world.currentPackage = reply(owned);
-        expect((await call('/resource/pkg-1', { method: 'PATCH', headers: seller, body: JSON.stringify({ resourceCharacteristic: HELM }) })).status).toBe(200);
+        expect(
+            (
+                await call('/resource/pkg-1', {
+                    method: 'PATCH',
+                    headers: seller,
+                    body: JSON.stringify({ resourceCharacteristic: HELM })
+                })
+            ).status
+        ).toBe(200);
         expect(steps()).toEqual(['GET /resource/pkg-1', 'PATCH /resource/pkg-1']);
 
         seen = [];
         world.currentPackage = reply({ ...owned, relatedParty: [{ id: 'p-other', role: 'Seller' }] });
-        expect((await call('/resource/pkg-1', { method: 'PATCH', headers: seller, body: '{"name":"x"}' })).status).toBe(403);
+        expect((await call('/resource/pkg-1', { method: 'PATCH', headers: seller, body: '{"name":"x"}' })).status).toBe(
+            403
+        );
         expect(steps()).toEqual(['GET /resource/pkg-1']);
     });
 });
@@ -465,7 +646,11 @@ describe('the rest of /software', () => {
         ['GET', '/other'],
         ['GET', '']
     ])('%s %s is not found, and nothing is written', async (method, path) => {
-        const res = await call(path, { method, headers: seller, ...(method === 'GET' ? {} : { body: '{"name":"x"}' }) });
+        const res = await call(path, {
+            method,
+            headers: seller,
+            ...(method === 'GET' ? {} : { body: '{"name":"x"}' })
+        });
         expect(res.status).toBe(404);
         expect(await res.json()).toEqual({ error: 'Not found' });
         expect(seen).toEqual([]);
@@ -480,7 +665,9 @@ describe('the support package spec that the start-up found', () => {
 
         expect(res.status).toBe(201);
         expect(steps()).toEqual(['POST /resource', 'POST /resourceSpecification']);
-        expect((bodyOf('POST /resource') as { resourceSpecification: unknown }).resourceSpecification).toEqual({ id: 'spec-known' });
+        expect((bodyOf('POST /resource') as { resourceSpecification: unknown }).resourceSpecification).toEqual({
+            id: 'spec-known'
+        });
     });
 
     it('is remembered when the spec is found or made the first time, so the next one does not look for it', async () => {
@@ -495,14 +682,82 @@ describe('the support package spec that the start-up found', () => {
     it('is forgotten when it is not in the software API any more, and found again', async () => {
         app.get(CatalogDefaults).setSupportPackageSpecId('spec-gone');
         let attempts = 0;
-        Object.defineProperty(world, 'packageCreate', { get: () => (attempts++ === 0 ? reply({}, 400) : reply({ id: 'pkg-1' }, 201)), configurable: true, enumerable: true });
+        Object.defineProperty(world, 'packageCreate', {
+            get: () => (attempts++ === 0 ? reply({}, 400) : reply({ id: 'pkg-1' }, 201)),
+            configurable: true,
+            enumerable: true
+        });
         world.current = reply({}, 404);
 
         const res = await create(creation());
 
         expect(res.status).toBe(201);
-        expect(steps()).toEqual(['POST /resource', 'GET /resourceSpecification/spec-gone', 'GET /resourceSpecification', 'POST /resource', 'POST /resourceSpecification']);
+        expect(steps()).toEqual([
+            'POST /resource',
+            'GET /resourceSpecification/spec-gone',
+            'GET /resourceSpecification',
+            'POST /resource',
+            'POST /resourceSpecification'
+        ]);
         expect(app.get(CatalogDefaults).supportPackageSpecId).toBe('spec-global');
+    });
+
+    it('is given the characteristics it lacks when it was made before them, and then remembered', async () => {
+        world.supportSpecs = reply([
+            {
+                id: 'spec-global',
+                name: SUPPORT_NAME,
+                '@type': SUPPORT_TYPE,
+                resourceSpecCharacteristic: [
+                    { name: 'artifactType', resourceSpecCharacteristicValue: [{ isDefault: true, value: 'HelmChart' }] }
+                ]
+            }
+        ]);
+
+        const res = await create(creation());
+
+        expect(res.status).toBe(201);
+        expect(steps()).toEqual([
+            'GET /resourceSpecification',
+            'PATCH /resourceSpecification/spec-global',
+            'POST /resource',
+            'POST /resourceSpecification'
+        ]);
+        const names = (
+            bodyOf('PATCH /resourceSpecification/spec-global') as { resourceSpecCharacteristic: { name: string }[] }
+        ).resourceSpecCharacteristic.map((item) => item.name);
+        expect(names).toEqual([
+            'artifactType',
+            'deploymentDefinition',
+            'requiredEnvironmentType',
+            'minimumRuntimeVersion'
+        ]);
+        expect(app.get(CatalogDefaults).supportPackageSpecId).toBe('spec-global');
+    });
+
+    it('is used as it is when the API does not take the characteristics, and is not remembered, so that the next package tries again', async () => {
+        world.supportSpecs = reply([
+            { id: 'spec-global', name: SUPPORT_NAME, '@type': SUPPORT_TYPE, resourceSpecCharacteristic: [] }
+        ]);
+        world.specPatch = reply({}, 500);
+
+        const res = await create(creation());
+
+        expect(res.status).toBe(201);
+        expect(steps()).toEqual([
+            'GET /resourceSpecification',
+            'PATCH /resourceSpecification/spec-global',
+            'POST /resource',
+            'POST /resourceSpecification'
+        ]);
+        expect((bodyOf('POST /resource') as { resourceSpecification: unknown }).resourceSpecification).toEqual({
+            id: 'spec-global'
+        });
+        expect(app.get(CatalogDefaults).supportPackageSpecId).toBe('');
+
+        seen = [];
+        await create(creation());
+        expect(steps().slice(0, 2)).toEqual(['GET /resourceSpecification', 'PATCH /resourceSpecification/spec-global']);
     });
 
     it('is kept when the package fails for another reason', async () => {
