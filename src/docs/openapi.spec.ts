@@ -153,7 +153,16 @@ const routesOf = (module: TestingModule): string[] => {
             }
             // A controller can be on several prefixes (`/blog` and its alias)
             const bases = [Reflect.getMetadata(PATH_METADATA, type) as string | string[]].flat();
-            for (const name of Object.getOwnPropertyNames(type.prototype)) {
+            // The routes of a base class (`TemplateController`) belong to the controllers that extend it, as Nest takes them
+            const names = new Set<string>();
+            for (
+                let proto: object | null = type.prototype;
+                proto !== null && proto !== Object.prototype;
+                proto = Object.getPrototypeOf(proto)
+            ) {
+                Object.getOwnPropertyNames(proto).forEach((own) => names.add(own));
+            }
+            for (const name of names) {
                 const handler = (type.prototype as Record<string, unknown>)[name];
                 const method =
                     typeof handler === 'function'
