@@ -644,6 +644,15 @@ describe('the blog, the analytics, the compliance and the DOME extension', () =>
             BAE_LP_DEPLOYMENT_DEFINITION_SCHEMA: 'https://schemas.example.org/deployment.json',
             BAE_LP_SCHEMA_ALLOWED_PREFIXES: ' https://schemas.example.org/ , ,https://other.example.org/v2/ '
         }).catalog;
+        expect(
+            load({ BAE_LP_SCHEMA_ALLOWED_PREFIXES: 'https://*.pages.example.org/schemas/' }).catalog.schemaAllowList
+        ).toEqual(['https://*.pages.example.org/schemas/']);
+        expect(() => load({ BAE_LP_SCHEMA_ALLOWED_PREFIXES: 'https://a*.example.org/' })).toThrow(
+            /only the first label of the host can be a \*/
+        );
+        expect(() => load({ BAE_LP_SCHEMA_ALLOWED_PREFIXES: 'https://pages.example.org/*/' })).toThrow(
+            /only the first label of the host can be a \*/
+        );
         expect(changed.deploymentDefinitionSchema).toBe('https://schemas.example.org/deployment.json');
         expect(changed.schemaAllowList).toEqual(['https://schemas.example.org/', 'https://other.example.org/v2/']);
     });

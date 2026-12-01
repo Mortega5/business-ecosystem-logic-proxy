@@ -10,7 +10,13 @@ import { callerParty, isOwnedOnlyBy, isRecord, isRelatedAs } from '../related-pa
 import { SellerParties } from '../seller-parties';
 import { TmfProxy, type ProxyTarget } from '../tmf-proxy';
 import type { UpstreamUser } from '../upstream-headers';
-import { isInUse, isRetired, isValidStatusTransition, sameRelatedParties, validateNameAndDescription } from './specification-rules';
+import {
+    isInUse,
+    isRetired,
+    isValidStatusTransition,
+    sameRelatedParties,
+    validateNameAndDescription
+} from './specification-rules';
 
 /** What differs between the APIs whose specifications a seller owns: where they are, what still uses them, and what v11 said. */
 export interface SpecificationApi {
@@ -23,22 +29,22 @@ export interface SpecificationApi {
     privateReads?: boolean;
     /** What still uses a specification, which has to be retired before it; nothing when it can be retired at once. */
     dependents?: {
-        upstream: UpstreamName;
-        path: string;
+        upstream: UpstreamName,
+        path: string,
         /** The field that names the specification in what uses it. */
-        field: string;
+        field: string,
         /** What they are called, such as `product specs`. */
-        noun: string;
+        noun: string
     };
     messages: {
-        list: string;
-        read: string;
-        create: string;
+        list: string,
+        read: string,
+        create: string,
         /** The refusal when the caller is a seller and the body names somebody else as the owner; `create` by default. */
-        notOwner?: string;
-        update: string;
-        missing: string;
-        retireInUse: (inUse: Record<string, unknown>[]) => string;
+        notOwner?: string,
+        update: string,
+        missing: string,
+        retireInUse: (inUse: Record<string, unknown>[]) => string
     };
 }
 
@@ -84,7 +90,7 @@ export class Specifications {
     ) {}
 
     /** Further checks of what a seller sends, on a create and on a change. */
-    protected validate(_specification: Record<string, unknown>): void {
+    protected validate(_specification: Record<string, unknown>): void | Promise<void> {
         // None by default
     }
 
@@ -99,7 +105,12 @@ export class Specifications {
     }
 
     /** Once what the seller sends is valid and before a change is sent: checks that need to ask elsewhere, and what undoes what they made if the change fails. */
-    protected beforeUpdate(_req: Request, _id: string, _current: Record<string, unknown>, _changes: Record<string, unknown>): Promise<Undo | undefined> {
+    protected beforeUpdate(
+        _req: Request,
+        _id: string,
+        _current: Record<string, unknown>,
+        _changes: Record<string, unknown>
+    ): Promise<Undo | undefined> {
         return Promise.resolve(undefined);
     }
 
@@ -107,7 +118,7 @@ export class Specifications {
     protected prepareUpdate(
         _current: Record<string, unknown>,
         changes: Record<string, unknown>
-    ): { changes: Record<string, unknown>; after?: (req: Request) => Promise<void> } {
+    ): { changes: Record<string, unknown>, after?: (req: Request) => Promise<void> } {
         return { changes };
     }
 
@@ -126,11 +137,18 @@ export class Specifications {
 
     protected isSeller(req: Request): boolean {
         const seller = this.config.auth.roles.seller.toLowerCase();
-        return ((req as Request & { user?: UpstreamUser }).user?.roles ?? []).some((role) => role.name.toLowerCase() === seller);
+        return ((req as Request & { user?: UpstreamUser }).user?.roles ?? []).some(
+            (role) => role.name.toLowerCase() === seller
+        );
     }
 
     list(req: Request, res: Response): Promise<void> {
-        return this.owned.list(req, res, { upstream: this.api.upstream, path: `/${this.api.collection}`, role: 'seller', refusal: this.api.messages.list });
+        return this.owned.list(req, res, {
+            upstream: this.api.upstream,
+            path: `/${this.api.collection}`,
+            role: 'seller',
+            refusal: this.api.messages.list
+        });
     }
 
     async read(req: Request, res: Response, id: string): Promise<void> {
@@ -148,13 +166,21 @@ export class Specifications {
             throw new ForbiddenError(this.api.messages.notOwner ?? this.api.messages.create);
         }
         validateNameAndDescription(specification, this.api.noun, true, this.config.limits);
-        this.validate(specification);
+        await this.validate(specification);
         const undo = await this.beforeCreate(req, specification);
         const [seller] = specification['relatedParty'] as Record<string, unknown>[];
-        specification['relatedParty'] = this.sellers.of(seller as Record<string, unknown>, (req as Request & { user: UpstreamUser }).user);
+        specification['relatedParty'] = this.sellers.of(
+            seller as Record<string, unknown>,
+            (req as Request & { user: UpstreamUser }).user
+        );
         const response = await this.sendOrUndo(
             req,
-            { upstream: this.api.upstream, path: `/${this.api.collection}`, body: JSON.stringify(specification), ...AS_JSON },
+            {
+                upstream: this.api.upstream,
+                path: `/${this.api.collection}`,
+                body: JSON.stringify(specification),
+                ...AS_JSON
+            },
             undo,
             `The ${this.api.noun.toLowerCase()} could not be created`
         );
@@ -176,14 +202,17 @@ export class Specifications {
         const status = changes['lifecycleStatus'];
         if (status !== undefined && status !== null) {
             if (!isValidStatusTransition(current['lifecycleStatus'], status)) {
-                throw new DomainError(`Cannot transition from lifecycle status ${shown(current['lifecycleStatus'])} to ${shown(status)}`, 400);
+                throw new DomainError(
+                    `Cannot transition from lifecycle status ${shown(current['lifecycleStatus'])} to ${shown(status)}`,
+                    400
+                );
             }
             if (!isRetired(current['lifecycleStatus']) && isRetired(status)) {
                 await this.assertNotInUse(req, id);
             }
         }
         validateNameAndDescription(changes, this.api.noun, false, this.config.limits);
-        this.validate(changes);
+        await this.validate(changes);
         const undo = await this.beforeUpdate(req, id, current, changes);
         const { changes: sent, after } = this.prepareUpdate(current, changes);
         const response = await this.sendOrUndo(
@@ -208,7 +237,13 @@ export class Specifications {
         const undo = await this.beforeRetire(req, current);
         const response = await this.sendOrUndo(
             req,
-            { upstream: this.api.upstream, path: this.path(id), method: 'PATCH', body: JSON.stringify({ lifecycleStatus: 'Retired' }), ...AS_JSON },
+            {
+                upstream: this.api.upstream,
+                path: this.path(id),
+                method: 'PATCH',
+                body: JSON.stringify({ lifecycleStatus: 'Retired' }),
+                ...AS_JSON
+            },
             undo,
             `The ${this.api.noun.toLowerCase()} could not be retired`
         );
@@ -216,7 +251,12 @@ export class Specifications {
     }
 
     /** Sends a step, and when it fails takes back what the steps before it made; if that cannot be done the client is told what is left. */
-    private async sendOrUndo(req: Request, target: ProxyTarget, undo: Undo | undefined, failure: string): Promise<UpstreamResponse> {
+    private async sendOrUndo(
+        req: Request,
+        target: ProxyTarget,
+        undo: Undo | undefined,
+        failure: string
+    ): Promise<UpstreamResponse> {
         let response: UpstreamResponse;
         try {
             response = await this.proxy.send(req, target);
@@ -235,7 +275,10 @@ export class Specifications {
             return;
         }
         const left = await undo();
-        this.logger.warn({ failure, takenBack: left === undefined, ...(left === undefined ? {} : { left }) }, 'A specification failed and what had been made before is left as said');
+        this.logger.warn(
+            { failure, takenBack: left === undefined, ...(left === undefined ? {} : { left }) },
+            'A specification failed and what had been made before is left as said'
+        );
         if (left !== undefined) {
             throw new BadGatewayError(`${failure} and ${left}`);
         }
@@ -245,10 +288,16 @@ export class Specifications {
     protected visibility(req: Request, specification: Record<string, unknown>): 'everybody' | 'owner' | 'nobody' {
         const status = specification['lifecycleStatus'];
         const partyId = (req as Request & { user?: UpstreamUser }).user?.partyId;
-        if (this.api.privateReads !== true && typeof status === 'string' && PUBLIC_STATUSES.includes(status.toLowerCase())) {
+        if (
+            this.api.privateReads !== true &&
+            typeof status === 'string' &&
+            PUBLIC_STATUSES.includes(status.toLowerCase())
+        ) {
             return 'everybody';
         }
-        return typeof partyId === 'string' && isRelatedAs(specification, partyId, this.config.auth.roles.seller) ? 'owner' : 'nobody';
+        return typeof partyId === 'string' && isRelatedAs(specification, partyId, this.config.auth.roles.seller)
+            ? 'owner'
+            : 'nobody';
     }
 
     private assertReadable(req: Request, body: string): boolean {
@@ -269,7 +318,12 @@ export class Specifications {
         if (!this.isSeller(req)) {
             throw new ForbiddenError(this.api.messages.update);
         }
-        const response = await this.proxy.send(req, { upstream: this.api.upstream, path: this.path(id), method: 'GET', search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: this.api.upstream,
+            path: this.path(id),
+            method: 'GET',
+            search: ''
+        });
         if (response.status === 404) {
             throw new NotFoundError(this.api.messages.missing);
         }
@@ -300,10 +354,17 @@ export class Specifications {
         const { pageSize, maxPages } = this.config.limits.readAll;
         for (let page = 0; page < maxPages; page += 1) {
             const search = `?${filter}&fields=lifecycleStatus&limit=${pageSize}&offset=${page * pageSize}`;
-            const response = await this.proxy.send(req, { upstream: dependents.upstream, path: dependents.path, method: 'GET', search });
+            const response = await this.proxy.send(req, {
+                upstream: dependents.upstream,
+                path: dependents.path,
+                method: 'GET',
+                search
+            });
             const found = parseJson(response.body);
             if (response.status >= 400 || !Array.isArray(found)) {
-                throw new BadGatewayError(`The ${dependents.noun} of the ${this.api.noun.toLowerCase()} could not be read`);
+                throw new BadGatewayError(
+                    `The ${dependents.noun} of the ${this.api.noun.toLowerCase()} could not be read`
+                );
             }
             const inUse = (found as unknown[]).filter(isInUse) as Record<string, unknown>[];
             if (inUse.length > 0) {

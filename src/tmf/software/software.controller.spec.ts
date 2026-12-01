@@ -348,6 +348,11 @@ describe('the deployment definition', () => {
                 }
             ],
             'deploymentDefinition.properties must not contain releaseName or namespace: the release identity is chosen per deployment and travels in the deployment order, not in the package'
+        ],
+        [
+            'has a type that is not known',
+            [{ name: 'deploymentDefinition', value: { type: 'terraform', properties: {} } }],
+            'deploymentDefinition.type must be one of helm, docker, opennebula'
         ]
     ])('is refused with 422 when it %s, and nothing is made', async (_name, resourceCharacteristic, error) => {
         const res = await create(creation({ resourceCharacteristic }));
@@ -363,6 +368,24 @@ describe('the deployment definition', () => {
     ])('is refused with 400 for %s', async (_name, resourceCharacteristic) => {
         expect((await create(creation({ resourceCharacteristic }))).status).toBe(400);
         expect(seen).toEqual([]);
+    });
+
+    it('is refused with 422 when it points to a schema that is not in the allow list, on a create and on a change, and nothing is made', async () => {
+        const resourceCharacteristic = [
+            {
+                name: 'deploymentDefinition',
+                '@schemaLocation': 'https://evil.example.com/deployment-definition.json',
+                value: HELM[0]?.value
+            }
+        ];
+
+        const created = await create(creation({ resourceCharacteristic }));
+        const changed = await change(JSON.stringify({ resourceCharacteristic }));
+
+        expect(created.status).toBe(422);
+        expect(((await created.json()) as { error: string }).error).toContain('is not an allowed schema location');
+        expect(changed.status).toBe(422);
+        expect(steps().filter((step) => step.startsWith('POST') || step.startsWith('PATCH'))).toEqual([]);
     });
 
     it('lets a docker definition, and characteristics with none, through', async () => {

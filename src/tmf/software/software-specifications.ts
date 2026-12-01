@@ -10,6 +10,7 @@ import { TmfProxy } from '../tmf-proxy';
 import { isRecord } from '../related-party';
 import { parseJson, Specifications, type SpecificationApi, type Undo } from '../specification/specifications';
 import type { UpstreamUser } from '../upstream-headers';
+import { DeploymentSchemas } from './deployment-schemas';
 import {
     reconcileSupportCharacteristics,
     SUPPORT_SPECIFICATION,
@@ -42,13 +43,17 @@ export class SoftwareSpecifications extends Specifications {
         config: AppConfigService,
         sellers: SellerParties,
         api: SpecificationApi,
+        private readonly schemas: DeploymentSchemas,
         private readonly defaults?: CatalogDefaults
     ) {
         super(proxy, owned, config, sellers, api);
     }
 
-    protected override validate(specification: Record<string, unknown>): void {
-        validateDeploymentDefinition(specification);
+    protected override async validate(specification: Record<string, unknown>): Promise<void> {
+        const deployment = validateDeploymentDefinition(specification);
+        if (deployment !== undefined) {
+            await this.schemas.check(deployment);
+        }
     }
 
     protected override async beforeCreate(

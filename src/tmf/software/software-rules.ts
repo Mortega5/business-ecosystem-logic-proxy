@@ -108,14 +108,33 @@ export const reconcileSupportCharacteristics = (existing: unknown): Record<strin
 // install, and keeping them in the package made every deployment of a product reuse one pair
 const REMOVED_HELM_IDENTITY_FIELDS = ['releaseName', 'namespace'];
 
+// The kinds of artifact that a deployment descriptor can describe: the `type` of the deployment definition schema
+const DEPLOYMENT_DEFINITION_TYPES = ['helm', 'docker', 'opennebula'];
+
+// Packages published before the schemas moved to their versioned address point their `@schemaLocation` at these gists. They are accepted
+// so that those packages can still be edited, but the schema is not fetched
+const LEGACY_SCHEMA_PREFIXES = ['https://gist.githubusercontent.com/vramperez/'];
+
+export const isLegacySchemaLocation = (location: unknown): boolean =>
+    typeof location === 'string' && LEGACY_SCHEMA_PREFIXES.some((prefix) => location.startsWith(prefix));
+
+/** The deployment descriptor of a package and the schema its characteristic says it follows, when it says one. */
+export interface DeploymentDefinition {
+    definition: Record<string, unknown>;
+    schemaLocation: unknown;
+}
+
 /**
- * The deployment descriptor of the characteristics, when there is one: a type and a properties object, and a helm chart without the
- * release identity. `values` and `enforcedValues` are opaque YAML strings here; that they do not share a key is checked by the portal.
+ * The deployment descriptor of the characteristics, when there is one: a known type and a properties object, and a helm chart without
+ * the release identity. `values` and `enforcedValues` are opaque YAML strings here; that they do not share a key is checked by the
+ * portal. It is given back with its `@schemaLocation` so that it can be checked against that schema, which needs the network.
  */
-export const validateDeploymentDefinition = (specification: Record<string, unknown>): void => {
+export const validateDeploymentDefinition = (
+    specification: Record<string, unknown>
+): DeploymentDefinition | undefined => {
     const characteristics = specification['resourceCharacteristic'];
     if (characteristics === undefined || characteristics === null) {
-        return;
+        return undefined;
     }
     if (
         !Array.isArray(characteristics) ||
@@ -128,11 +147,17 @@ export const validateDeploymentDefinition = (specification: Record<string, unkno
     );
     const definition = deployment?.['value'];
     if (!definition) {
-        return;
+        return undefined;
     }
     const properties = isRecord(definition) ? definition['properties'] : undefined;
     if (!isRecord(definition) || !definition['type'] || !isRecord(properties)) {
         throw new DomainError('deploymentDefinition must contain a type and a properties object', 422);
+    }
+    if (typeof definition['type'] !== 'string' || !DEPLOYMENT_DEFINITION_TYPES.includes(definition['type'])) {
+        throw new DomainError(
+            `deploymentDefinition.type must be one of ${DEPLOYMENT_DEFINITION_TYPES.join(', ')}`,
+            422
+        );
     }
     if (definition['type'] === 'helm') {
         const offending = REMOVED_HELM_IDENTITY_FIELDS.filter((field) => field in properties);
@@ -143,4 +168,5 @@ export const validateDeploymentDefinition = (specification: Record<string, unkno
             );
         }
     }
+    return { definition, schemaLocation: deployment?.['@schemaLocation'] };
 };
