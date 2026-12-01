@@ -16,7 +16,10 @@ export type PolicyUse = (typeof POLICY_USES)[number];
  */
 const policy = z
     .record(z.string(), z.unknown())
-    .refine((value) => JSON.stringify(value).length <= MAX_POLICY_CHARS, `policy is too long (at most ${MAX_POLICY_CHARS} characters)`);
+    .refine(
+        (value) => JSON.stringify(value).length <= MAX_POLICY_CHARS,
+        `policy is too long (at most ${MAX_POLICY_CHARS} characters)`
+    );
 
 /** What is sent to make or to replace a template: the same, since a template is replaced whole. `appliesTo` left out or empty means all the uses. */
 export const policyTemplateForm = z.object({

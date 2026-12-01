@@ -157,7 +157,9 @@ describe('/policyTemplates', () => {
     it('keeps a policy as it was sent, even one that is not ODRL', async () => {
         const odd = { 'odrl:uid': 'urn:uuid:1', nested: { $where: 'x', 'a.b': [1, { c: null }] } };
 
-        const { id } = (await (await call('POST', '', LOGGED_IN, { name: 'Odd', policy: odd })).json()) as { id: string };
+        const { id } = (await (await call('POST', '', LOGGED_IN, { name: 'Odd', policy: odd })).json()) as {
+            id: string
+        };
 
         expect(await (await call('GET', `/${id}`)).json()).toMatchObject({ policy: odd });
     });
