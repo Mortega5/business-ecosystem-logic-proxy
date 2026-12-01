@@ -169,6 +169,7 @@ catalog:
     - { key: dataset, name: Dataset, description: Datasets }
     - { key: api, name: API, description: APIs }
     - { key: blueprint, name: Blueprint, description: Blueprints }
+    - { key: software, name: Software, description: Software }
 
 mongo:
   maxPoolSize: 10
