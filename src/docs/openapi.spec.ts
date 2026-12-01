@@ -1850,6 +1850,7 @@ describe('responses against docs/openapi.yaml', () => {
             '/blog',
             '/domeblog',
             '/credentialConfigs',
+            '/policyTemplates',
             '/analytics',
             '/config/analytics',
             '/compliance',

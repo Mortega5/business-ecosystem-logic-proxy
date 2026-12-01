@@ -23,6 +23,8 @@ tags:
     description: The blog, the news and the questions of the marketplace.
   - name: credentialConfigs
     description: Templates of credential configuration, private to whoever made them.
+  - name: policyTemplates
+    description: Templates of ODRL policy (the predefined policies of the portal), private to whoever made them.
   - name: compliance
     description: The compliance certificate of a product and the credential that a certifier uploads for it.
   - name: feedback
@@ -1584,6 +1586,239 @@ paths:
                 $ref: '#/components/schemas/ErrorResult'
               example:
                 error: Credential configuration not found
+  /policyTemplates:
+    get:
+      tags: [policyTemplates]
+      operationId: listPolicyTemplates
+      summary: The templates of the caller
+      description: |
+        Only while the feature is on (`policyTemplates.enabled`, or the flag `policyTemplatesEnabled`); otherwise 404. The caller is who the request acts as: the organisation when `X-Organization` names one, else the user. It answers one page of only their templates, the last saved first unless `sort` says otherwise; `X-Total-Count` is how many there are in all (of the ones that match `q`, when it is given). Texts sort without regard to case.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: limit
+          in: query
+          description: How many templates a page has, from 1 to 200.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 20
+        - name: offset
+          in: query
+          description: How many templates are skipped.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: sort
+          in: query
+          description: What to sort by, with `-` before it to go down.
+          schema:
+            type: string
+            enum: [name, -name, updatedAt, -updatedAt]
+            default: -updatedAt
+        - name: q
+          in: query
+          description: Keeps only the templates whose name has this text, without regard to case. The text is plain text, not a pattern.
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: The page of templates.
+          headers:
+            X-Total-Count:
+              description: How many templates there are in all, not only in this page.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PolicyTemplate'
+        '400':
+          description: A parameter is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Validation failed
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          description: The feature is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Not found
+    post:
+      tags: [policyTemplates]
+      operationId: createPolicyTemplate
+      summary: Make a template
+      description: |
+        A name and a `policy` are needed. The name is free for the owner whatever its case. What is not in the list of fields is ignored, the owner above all: it is always the caller. Using a template is a copy made by the portal; the proxy does not keep which product took it.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyTemplateForm'
+      responses:
+        '201':
+          description: The template that was made, at version 1.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyTemplate'
+        '400':
+          description: The body is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Validation failed
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          description: The feature is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Not found
+        '409':
+          description: The owner has another template with that name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: There is already a predefined policy with that name
+  /policyTemplates/{id}:
+    get:
+      tags: [policyTemplates]
+      operationId: getPolicyTemplate
+      summary: A template
+      description: Only if it is the caller's; what somebody else owns is a 404, as if it did not exist.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyTemplate'
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          description: There is no such template for the caller, or the feature is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Predefined policy not found
+    put:
+      tags: [policyTemplates]
+      operationId: replacePolicyTemplate
+      summary: Replace a template
+      description: |
+        The template is replaced whole, with the same fields as to make one (a description that is left out is taken away), and goes up a version. Its id, owner and creation date stay.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyTemplateForm'
+      responses:
+        '200':
+          description: The template as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyTemplate'
+        '400':
+          description: The body is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Validation failed
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          description: There is no such template for the caller, or the feature is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Predefined policy not found
+        '409':
+          description: The owner has another template with that name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: There is already a predefined policy with that name
+    delete:
+      tags: [policyTemplates]
+      operationId: deletePolicyTemplate
+      summary: Remove a template
+      description: What was copied from it into a product stays as it is.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: The template is gone.
+        '401':
+          $ref: '#/components/responses/NotAuthenticated'
+        '404':
+          description: There is no such template for the caller, or the feature is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResult'
+              example:
+                error: Predefined policy not found
   /domeblog:
     get:
       tags: [blog]
@@ -7736,6 +7971,58 @@ components:
               minLength: 1
               maxLength: 200
           additionalProperties: true
+    PolicyTemplate:
+      type: object
+      required: [id, name, policy, appliesTo, version, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        policy:
+          type: object
+          description: The ODRL policy, as it was sent. The proxy does not read it.
+          additionalProperties: true
+        appliesTo:
+          type: array
+          description: Which uses the policy is meant for. Empty means all of them. It is a hint for the portal's pickers, not a rule.
+          items:
+            type: string
+            enum: [api, dataset, dsp-access, dsp-contract]
+        version:
+          type: integer
+          description: Starts at 1 and goes up every time the template is replaced.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PolicyTemplateForm:
+      type: object
+      required: [name, policy]
+      description: |
+        Texts are trimmed; an optional one that is empty is taken away. Fields that are not here are ignored.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        policy:
+          type: object
+          description: A JSON object (not a list) of at most 100000 characters once written. Nothing else is asked of it.
+          additionalProperties: true
+        appliesTo:
+          type: array
+          description: The uses it is meant for, once each. Left out or empty means all of them.
+          items:
+            type: string
+            enum: [api, dataset, dsp-access, dsp-contract]
     BlogEntry:
       type: object
       required: [_id, title, contentType, tags, date, content]

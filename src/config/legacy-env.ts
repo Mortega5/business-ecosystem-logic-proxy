@@ -46,6 +46,7 @@ const SWITCHES: [string, string][] = [
     ['datasets.enabled', 'BAE_LP_DATASETS_ENABLED'],
     ['apiAccess.enabled', 'BAE_LP_API_ACCESS_ENABLED'],
     ['credentialTemplates.enabled', 'BAE_LP_CREDENTIAL_TEMPLATES_ENABLED'],
+    ['policyTemplates.enabled', 'BAE_LP_POLICY_TEMPLATES_ENABLED'],
     ['fileService.enabled', 'BAE_LP_FILE_SERVICE_ENABLED'],
     ['dataSpace.enabled', 'BAE_LP_DATASPACE_ENABLED'],
     ['catalogManagement.enabled', 'BAE_LP_CATALOG_MANAGEMENT_ENABLED'],

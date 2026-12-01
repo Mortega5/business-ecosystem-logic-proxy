@@ -7,6 +7,7 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { BlogModule } from './blog/blog.module';
 import { ComplianceModule } from './compliance/compliance.module';
 import { CredentialConfigsModule } from './credential-configs/credential-configs.module';
+import { PolicyTemplatesModule } from './policy-templates/policy-templates.module';
 import { DomeModule } from './dome/dome.module';
 import { FeaturesModule } from './features/features.module';
 import { ContactUsModule } from './contact-us/contact-us.module';
@@ -77,6 +78,7 @@ import { MongoPersistenceModule } from './persistence/mongo-persistence.module';
         CatalogBootstrapModule,
         BlogModule,
         CredentialConfigsModule,
+        PolicyTemplatesModule,
         AnalyticsModule,
         ComplianceModule,
         DomeModule

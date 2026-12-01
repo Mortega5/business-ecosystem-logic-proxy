@@ -9,6 +9,8 @@ export interface PageRequest<Field extends string = string> {
     sort: PageSort<Field>;
     offset: number;
     limit: number;
+    /** Keeps only what has the text in the field, without regard to case. The text is plain text: nothing in it is a pattern. */
+    contains?: { field: Field; text: string };
 }
 
 /**

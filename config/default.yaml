@@ -123,6 +123,9 @@ apiAccess:
 credentialTemplates:
   enabled: false
 
+policyTemplates:
+  enabled: false
+
 blueprints:
   enabled: true
 

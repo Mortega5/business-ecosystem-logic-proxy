@@ -26,7 +26,12 @@ export interface TemplateListQuery<SortField extends string = string> {
     sort: { field: SortField, direction: 'asc' | 'desc' };
     offset: number;
     limit: number;
+    /** Keeps only the templates whose name has this text, without regard to case. */
+    q?: string | undefined;
 }
+
+/** What a list can be searched by, in every kind that offers it: add it to the filters of the list query. */
+export const templateSearchFilter = { q: z.string().trim().max(MAX_NAME).optional() };
 
 /** What the portal is given of any kind: never who owns it. */
 export interface TemplateView {

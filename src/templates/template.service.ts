@@ -37,7 +37,8 @@ export abstract class TemplateService<
         const page = await this.kept.page({ ownerId, ...this.filterOf(query) } as Filter<Doc>, {
             sort: query.sort,
             offset: query.offset,
-            limit: query.limit
+            limit: query.limit,
+            ...(query.q ? { contains: { field: 'name' as keyof Doc & string, text: query.q } } : {})
         });
         return page.map((item) => this.viewOf(item));
     }

@@ -346,6 +346,7 @@ export const ConfigSchema = z
         datasets: z.object({ enabled: booleanLike }),
         apiAccess: z.object({ enabled: booleanLike }),
         credentialTemplates: z.object({ enabled: booleanLike }),
+        policyTemplates: z.object({ enabled: booleanLike }),
         blueprints: z.object({ enabled: booleanLike }),
         software: z.object({ enabled: booleanLike }),
         // The file service, which keeps the files of the datasets. Its address is not one of the upstreams: files are streamed through

@@ -52,16 +52,17 @@ export abstract class MongooseRepository<T extends object> extends Repository<T>
     async page(filter: Filter<T>, request: PageRequest<keyof T & string>): Promise<Page<T>> {
         assertSafeFilter(filter);
         assertSafeFields({ [request.sort.field]: true });
+        const query = this.withContains(filter, request.contains);
         const [found, total] = await Promise.all([
             this.model
-                .find(filter)
+                .find(query)
                 // A collation of strength 2 compares texts without regard to case; the Mongo id breaks a tie in the order they were made
                 .collation({ locale: 'en', strength: 2 })
                 .sort({ [request.sort.field]: request.sort.direction === 'desc' ? -1 : 1, _id: 1 })
                 .skip(request.offset)
                 .limit(request.limit)
                 .lean<Record<string, unknown>[]>(),
-            this.model.countDocuments(filter)
+            this.model.countDocuments(query)
         ]);
         return new Page(
             found.map((raw) => withoutMongoId<T>(raw)),
@@ -73,5 +74,14 @@ export abstract class MongooseRepository<T extends object> extends Repository<T>
         assertSafeFilter(filter);
         assertSafeFields({ [field]: true });
         return (await this.model.distinct(field, filter)) as T[K][];
+    }
+
+    /** The filter plus, when asked, that the field has the text: escaped, so that the text is never a pattern, and without regard to case. */
+    private withContains(filter: Filter<T>, contains: PageRequest<keyof T & string>['contains']): Record<string, unknown> {
+        if (contains === undefined || contains.text === '') {
+            return filter;
+        }
+        assertSafeFields({ [contains.field]: true });
+        return { ...filter, [contains.field]: { $regex: contains.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } };
     }
 }

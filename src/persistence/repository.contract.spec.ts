@@ -163,6 +163,28 @@ describe.each(implementations)('repository contract (%s)', (_name, build) => {
             expect(pages).toEqual(['dave', 'bob', 'carol', 'Alice', 'ana']);
         });
 
+        it('keeps only what has the text in the field, without regard to case, and takes the text as plain text', async () => {
+            const repository = build();
+            await seed(repository);
+            const byUser = (text: string) => ({
+                sort: { field: 'user' as const, direction: 'asc' as const },
+                offset: 0,
+                limit: 10,
+                contains: { field: 'user' as const, text }
+            });
+
+            const some = await repository.page({}, byUser('AL'));
+            const filtered = await repository.page({ quantity: 5 }, byUser('a'));
+            const pattern = await repository.page({}, byUser('.*'));
+
+            expect(some.items.map((item) => item.user)).toEqual(['Alice']);
+            expect([some.total]).toEqual([1]);
+            // The filter still applies: of the ones with 5, only carol has an `a`
+            expect(filtered.items.map((item) => item.user)).toEqual(['carol']);
+            // `.*` is not a pattern: nobody has those two characters
+            expect(pattern.total).toBe(0);
+        });
+
         it('counts only what the filter matches, and an empty page is not an error', async () => {
             const repository = build();
             await seed(repository);

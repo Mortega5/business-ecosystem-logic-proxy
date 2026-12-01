@@ -54,7 +54,15 @@ export class InMemoryRepository<T extends object> extends Repository<T> {
         assertSafeFields({ [request.sort.field]: true });
         const sign = request.sort.direction === 'desc' ? -1 : 1;
         // `toSorted` is stable: what sorts the same stays in the order it was made
-        const sorted = (await this.find(filter)).toSorted(
+        const needle = request.contains?.text.toLowerCase() ?? '';
+        const kept = (await this.find(filter)).filter(
+            (entity) =>
+                request.contains === undefined ||
+                String((entity as Record<string, unknown>)[request.contains.field] ?? '')
+                    .toLowerCase()
+                    .includes(needle)
+        );
+        const sorted = kept.toSorted(
             (a, b) =>
                 sign *
                 compare(

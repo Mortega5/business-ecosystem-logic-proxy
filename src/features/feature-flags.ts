@@ -37,6 +37,11 @@ export const FEATURES = {
         enabled: (c) => c.credentialTemplates.enabled,
         configured: always
     },
+    policyTemplates: {
+        dbName: 'policyTemplatesEnabled',
+        enabled: (c) => c.policyTemplates.enabled,
+        configured: always
+    },
     blueprints: { dbName: 'blueprintsEnabled', enabled: (c) => c.blueprints.enabled, configured: always },
     software: { dbName: 'softwareEnabled', enabled: (c) => c.software.enabled, configured: always },
     blog: { dbName: 'blogEnabled', enabled: (c) => c.blog.enabled, configured: always },

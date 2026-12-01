@@ -1,0 +1,29 @@
+import { Injectable } from '@nestjs/common';
+import { TemplateService } from '../templates/template.service';
+import {
+    viewOf,
+    type PolicyTemplateForm,
+    type PolicyTemplateListQuery,
+    type PolicyTemplateView
+} from './policy-template-form';
+import { PolicyTemplateRepository } from './policy-template.repository';
+import type { PolicyTemplate } from './policy-template.schema';
+
+/** The templates of ODRL policy of whoever makes the request; what every kind of template does is in `TemplateService`. */
+@Injectable()
+export class PolicyTemplateService extends TemplateService<
+    PolicyTemplate,
+    PolicyTemplateForm,
+    PolicyTemplateView,
+    PolicyTemplateListQuery
+> {
+    constructor(kept: PolicyTemplateRepository) {
+        super(kept, 'Predefined policy');
+    }
+
+    protected viewOf = viewOf;
+
+    protected contentOf(form: PolicyTemplateForm): Partial<PolicyTemplate> {
+        return { policyJson: JSON.stringify(form.policy), appliesTo: form.appliesTo };
+    }
+}
