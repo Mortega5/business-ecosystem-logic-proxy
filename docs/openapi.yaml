@@ -7990,7 +7990,7 @@ components:
           description: Which uses the policy is meant for. Empty means all of them. It is a hint for the portal's pickers, not a rule.
           items:
             type: string
-            enum: [api, dataset, dsp-access, dsp-contract]
+            enum: [api, dataset, authorization, dsp-access, dsp-contract]
         version:
           type: integer
           description: Starts at 1 and goes up every time the template is replaced.
@@ -8022,7 +8022,7 @@ components:
           description: The uses it is meant for, once each. Left out or empty means all of them.
           items:
             type: string
-            enum: [api, dataset, dsp-access, dsp-contract]
+            enum: [api, dataset, authorization, dsp-access, dsp-contract]
     BlogEntry:
       type: object
       required: [_id, title, contentType, tags, date, content]

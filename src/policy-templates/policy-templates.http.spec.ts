@@ -136,6 +136,22 @@ describe('/policyTemplates', () => {
         expect(((await res.json()) as { appliesTo: string[] }).appliesTo).toEqual(['api', 'dataset']);
     });
 
+    it('knows the uses of an authorization policy of a product and of the data space offer, and orders them as the list of uses does', async () => {
+        const res = await call('POST', '', LOGGED_IN, {
+            name: 'All the uses',
+            policy: POLICY,
+            appliesTo: ['dsp-contract', 'authorization', 'dsp-access', 'dataset', 'api']
+        });
+
+        expect(((await res.json()) as { appliesTo: string[] }).appliesTo).toEqual([
+            'api',
+            'dataset',
+            'authorization',
+            'dsp-access',
+            'dsp-contract'
+        ]);
+    });
+
     it('refuses a body that is not valid (400) and a name the owner already has (409)', async () => {
         for (const body of [
             {},

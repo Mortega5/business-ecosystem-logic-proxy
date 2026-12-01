@@ -7,7 +7,7 @@ import { SORT_FIELDS, type PolicyTemplate } from './policy-template.schema';
 export const MAX_POLICY_CHARS = 100_000;
 
 /** The uses a predefined policy can be meant for: where the portal asks for an ODRL policy. */
-export const POLICY_USES = ['api', 'dataset', 'dsp-access', 'dsp-contract'] as const;
+export const POLICY_USES = ['api', 'dataset', 'authorization', 'dsp-access', 'dsp-contract'] as const;
 export type PolicyUse = (typeof POLICY_USES)[number];
 
 /**
