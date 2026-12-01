@@ -184,6 +184,12 @@ importers:
       '@prometheus-io/client':
         specifier: ^0.16.1
         version: 0.16.1
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: ^3.0.1
+        version: 3.0.1(ajv@8.20.0)
       body-parser:
         specifier: ^2.2.0
         version: 2.4.0(supports-color@5.5.0)
@@ -266,9 +272,6 @@ importers:
       '@types/node':
         specifier: ^26.4.0
         version: 26.4.0
-      ajv:
-        specifier: ^8.20.0
-        version: 8.20.0
       mongodb-memory-server:
         specifier: ^11.3.0
         version: 11.3.0(socks@2.8.9)(supports-color@5.5.0)
