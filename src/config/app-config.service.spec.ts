@@ -94,6 +94,8 @@ const VALUE: AppConfig = {
         offeringSchema: 'https://schemas.example.org/offering.json',
         priceCompSchema: 'https://schemas.example.org/price.json',
         blueprintSchema: 'https://schemas.example.org/blueprint.json',
+        deploymentDefinitionSchema: 'https://schemas.example.org/v1/deployment-definition.json',
+        schemaAllowList: ['https://schemas.example.org/'],
         partyLocation: 'https://schemas.example.org/party.json',
         defaultCatalogId: '',
         defaultCatalogName: 'default',

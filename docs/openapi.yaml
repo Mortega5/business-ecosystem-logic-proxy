@@ -2433,6 +2433,8 @@ paths:
                     additionalProperties: true
                   blueprintSchema:
                     type: string
+                  deploymentDefinitionSchema:
+                    type: string
                   dspContractDefinitionSchema:
                     type: string
                   siop:

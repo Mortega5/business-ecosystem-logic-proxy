@@ -142,7 +142,11 @@ describe('loadStaticConfig', () => {
         it('lose against the application file, which loses against the new variables', () => {
             const applicationPath = writeYaml('app:\n  port: 9100\n');
 
-            const fromFile = loadStaticConfig({ defaultsPath: DEFAULTS_PATH, applicationPath, env: { BAE_LP_PORT: '9000' } });
+            const fromFile = loadStaticConfig({
+                defaultsPath: DEFAULTS_PATH,
+                applicationPath,
+                env: { BAE_LP_PORT: '9000' }
+            });
             const fromEnv = loadStaticConfig({
                 defaultsPath: DEFAULTS_PATH,
                 applicationPath,
@@ -156,13 +160,17 @@ describe('loadStaticConfig', () => {
 
     it('has HTTPS disabled by default and requires a key and a certificate once enabled', () => {
         expect(loadStaticConfig({ defaultsPath: DEFAULTS_PATH, env: {} }).app.https).toEqual({ enabled: false });
-        expect(() => loadStaticConfig({ defaultsPath: DEFAULTS_PATH, env: { BAE_APP__HTTPS__ENABLED: 'true' } })).toThrow(
-            /app\.https\.keyFile: is required[\s\S]*app\.https\.certFile: is required/
-        );
+        expect(() =>
+            loadStaticConfig({ defaultsPath: DEFAULTS_PATH, env: { BAE_APP__HTTPS__ENABLED: 'true' } })
+        ).toThrow(/app\.https\.keyFile: is required[\s\S]*app\.https\.certFile: is required/);
         expect(
             loadStaticConfig({
                 defaultsPath: DEFAULTS_PATH,
-                env: { BAE_APP__HTTPS__ENABLED: 'true', BAE_APP__HTTPS__KEY_FILE: '/k', BAE_APP__HTTPS__CERT_FILE: '/c' }
+                env: {
+                    BAE_APP__HTTPS__ENABLED: 'true',
+                    BAE_APP__HTTPS__KEY_FILE: '/k',
+                    BAE_APP__HTTPS__CERT_FILE: '/c'
+                }
             }).app.https
         ).toEqual({ enabled: true, keyFile: '/k', certFile: '/c' });
     });
@@ -250,13 +258,22 @@ describe('feature configuration', () => {
     });
 
     it('has the schema of the EDC contract definition by default, so that dsp can be turned on, and it can be changed and has to be a URL', () => {
-        const byDefault = 'https://raw.githubusercontent.com/wistefan/edc-dsc/refs/heads/init/schemas/contract-definition.json';
+        const byDefault =
+            'https://raw.githubusercontent.com/wistefan/edc-dsc/refs/heads/init/schemas/contract-definition.json';
 
         expect(load({}).dsp.contractDefinitionSchema).toBe(byDefault);
         expect(load({ BAE_DSP__ENABLED: 'true' }).dsp).toEqual({ enabled: true, contractDefinitionSchema: byDefault });
-        expect(load({ BAE_DSP__CONTRACT_DEFINITION_SCHEMA: 'https://schemas.example.org/dsp.json' }).dsp.contractDefinitionSchema).toBe('https://schemas.example.org/dsp.json');
-        expect(load({ BAE_LP_DSP_CONTRACT_DEFINITION_SCHEMA: 'https://schemas.example.org/legacy.json' }).dsp.contractDefinitionSchema).toBe('https://schemas.example.org/legacy.json');
-        expect(() => load({ BAE_DSP__CONTRACT_DEFINITION_SCHEMA: 'not a url' })).toThrow('dsp.contractDefinitionSchema');
+        expect(
+            load({ BAE_DSP__CONTRACT_DEFINITION_SCHEMA: 'https://schemas.example.org/dsp.json' }).dsp
+                .contractDefinitionSchema
+        ).toBe('https://schemas.example.org/dsp.json');
+        expect(
+            load({ BAE_LP_DSP_CONTRACT_DEFINITION_SCHEMA: 'https://schemas.example.org/legacy.json' }).dsp
+                .contractDefinitionSchema
+        ).toBe('https://schemas.example.org/legacy.json');
+        expect(() => load({ BAE_DSP__CONTRACT_DEFINITION_SCHEMA: 'not a url' })).toThrow(
+            'dsp.contractDefinitionSchema'
+        );
     });
 
     it('accepts the legacy variables and reads anything but "true" as off', () => {
@@ -277,7 +294,13 @@ describe('authentication configuration', () => {
         expect(load({}).auth).toEqual({
             propagateToken: true,
             allowLocalEori: false,
-            roles: { admin: 'admin', customer: 'Buyer', seller: 'Seller', orgAdmin: 'orgAdmin', certifier: 'certifier' },
+            roles: {
+                admin: 'admin',
+                customer: 'Buyer',
+                seller: 'Seller',
+                orgAdmin: 'orgAdmin',
+                certifier: 'certifier'
+            },
             replacedTokenGraceMs: 30000,
             idpTimeoutMs: 10000,
             idp: { provider: 'fiware', oidcEnabled: true, tokenAuthMethod: 'client_secret_basic' },
@@ -303,7 +326,12 @@ describe('authentication configuration', () => {
     });
 
     it('reads the main identity provider from the variables of v11', () => {
-        expect(load({ BAE_LP_OAUTH2_PROVIDER: 'github', BAE_LP_OAUTH2_CLIENT_ID: 'id' }).auth.idp).toEqual({ provider: 'github', clientId: 'id', oidcEnabled: true, tokenAuthMethod: 'client_secret_basic' });
+        expect(load({ BAE_LP_OAUTH2_PROVIDER: 'github', BAE_LP_OAUTH2_CLIENT_ID: 'id' }).auth.idp).toEqual({
+            provider: 'github',
+            clientId: 'id',
+            oidcEnabled: true,
+            tokenAuthMethod: 'client_secret_basic'
+        });
         expect(
             load({
                 BAE_LP_OAUTH2_PROVIDER: 'keycloak',
@@ -314,18 +342,34 @@ describe('authentication configuration', () => {
                 BAE_LP_OIDC_REALM: 'dome'
             }).auth.idp
         ).toMatchObject({ provider: 'keycloak', realm: 'dome', clientId: 'bae' });
-        expect(load({ BAE_LP_OIDC_KEY: 'k'.repeat(16), BAE_LP_OIDC_ENABLED: 'false', BAE_LP_OAUTH2_DEFAULT_ROLE: 'Seller' }).auth.idp).toEqual({
+        expect(
+            load({
+                BAE_LP_OIDC_KEY: 'k'.repeat(16),
+                BAE_LP_OIDC_ENABLED: 'false',
+                BAE_LP_OAUTH2_DEFAULT_ROLE: 'Seller'
+            }).auth.idp
+        ).toEqual({
             provider: 'fiware',
             oidcEnabled: false,
             tokenAuthMethod: 'client_secret_basic',
             oidcKey: 'k'.repeat(16),
             defaultRole: 'Seller'
         });
-        expect(load({ BAE_AUTH__IDP__JWKS_URL: 'https://idp.example.org/jwks' }).auth.idp.jwksUrl).toBe('https://idp.example.org/jwks');
+        expect(load({ BAE_AUTH__IDP__JWKS_URL: 'https://idp.example.org/jwks' }).auth.idp.jwksUrl).toBe(
+            'https://idp.example.org/jwks'
+        );
         expect(() => load({ BAE_AUTH__IDP__JWKS_URL: 'not a url' })).toThrow(/jwksUrl/);
         expect(
-            load({ BAE_LP_OIDC_DISCOVERY_URI: 'https://idp.example.org/.well-known/openid-configuration', BAE_LP_OIDC_TOKEN_AUTH_METHOD: 'client_secret_post', BAE_AUTH__IDP__AUDIENCE: 'bae' }).auth.idp
-        ).toMatchObject({ discoveryUrl: 'https://idp.example.org/.well-known/openid-configuration', tokenAuthMethod: 'client_secret_post', audience: 'bae' });
+            load({
+                BAE_LP_OIDC_DISCOVERY_URI: 'https://idp.example.org/.well-known/openid-configuration',
+                BAE_LP_OIDC_TOKEN_AUTH_METHOD: 'client_secret_post',
+                BAE_AUTH__IDP__AUDIENCE: 'bae'
+            }).auth.idp
+        ).toMatchObject({
+            discoveryUrl: 'https://idp.example.org/.well-known/openid-configuration',
+            tokenAuthMethod: 'client_secret_post',
+            audience: 'bae'
+        });
         expect(() => load({ BAE_LP_OIDC_TOKEN_AUTH_METHOD: 'private_key_jwt' })).toThrow(/tokenAuthMethod/);
         expect(() => load({ BAE_LP_OIDC_KEY: 'short' })).toThrow(/oidcKey/);
         expect(() => load({ BAE_LP_OAUTH2_PROVIDER: 'unknown' })).toThrow(/provider/);
@@ -339,13 +383,20 @@ describe('authentication configuration', () => {
             BAE_AUTH__DEFAULT_TOKEN_LIFETIME_SECONDS: '600'
         }).auth;
 
-        expect([auth.replacedTokenGraceMs, auth.profileTtlMs, auth.refreshMarginSeconds, auth.defaultTokenLifetimeSeconds]).toEqual([5000, 60000, 15, 600]);
+        expect([
+            auth.replacedTokenGraceMs,
+            auth.profileTtlMs,
+            auth.refreshMarginSeconds,
+            auth.defaultTokenLifetimeSeconds
+        ]).toEqual([5000, 60000, 15, 600]);
         expect(() => load({ BAE_AUTH__PROFILE_TTL_MS: '0' })).toThrow(/profileTtlMs/);
     });
 
     it('keeps the profiles in memory unless MongoDB is chosen, and then asks for the key that seals them', () => {
         expect(() => load({ BAE_AUTH__STORE__TYPE: 'mongo' })).toThrow(/auth\.store\.encryptionKey/);
-        expect(() => load({ BAE_AUTH__STORE__TYPE: 'mongo', BAE_AUTH__STORE__ENCRYPTION_KEY: 'short' })).toThrow(/encryptionKey/);
+        expect(() => load({ BAE_AUTH__STORE__TYPE: 'mongo', BAE_AUTH__STORE__ENCRYPTION_KEY: 'short' })).toThrow(
+            /encryptionKey/
+        );
         const key = 'k'.repeat(32);
         expect(load({ BAE_AUTH__STORE__TYPE: 'mongo', BAE_AUTH__STORE__ENCRYPTION_KEY: key }).auth.store).toEqual({
             type: 'mongo',
@@ -356,7 +407,14 @@ describe('authentication configuration', () => {
     });
 
     it('reads the external login and asks for what it needs when it is on', () => {
-        expect(load({ BAE_LP_EXT_LOGIN: 'true', BAE_EORI: 'EU.EORI.PROXY', BAE_TOKEN_KEY: '/k.pem', BAE_TOKEN_CRT: '/c.pem' }).auth.externalLogin).toEqual({
+        expect(
+            load({
+                BAE_LP_EXT_LOGIN: 'true',
+                BAE_EORI: 'EU.EORI.PROXY',
+                BAE_TOKEN_KEY: '/k.pem',
+                BAE_TOKEN_CRT: '/c.pem'
+            }).auth.externalLogin
+        ).toEqual({
             enabled: true,
             eori: 'EU.EORI.PROXY',
             tokenKey: '/k.pem',
@@ -366,7 +424,9 @@ describe('authentication configuration', () => {
     });
 
     it('reads the portal of another site and refuses what is not an address', () => {
-        expect(load({ BAE_LP_EXTERNAL_PORTAL: 'https://portal.example.org' }).auth.externalPortal).toBe('https://portal.example.org');
+        expect(load({ BAE_LP_EXTERNAL_PORTAL: 'https://portal.example.org' }).auth.externalPortal).toBe(
+            'https://portal.example.org'
+        );
         expect(load({}).auth.externalPortal).toBeUndefined();
         expect(() => load({ BAE_LP_EXTERNAL_PORTAL: 'not a url' })).toThrow('externalPortal');
     });
@@ -404,13 +464,27 @@ describe('request size configuration', () => {
     });
 
     it('takes the links of the portal from the legacy variables, and anything else it sends from portal.extra', () => {
-        const config = load({ BAE_LP_CHAT_URL: 'https://chat.example.org', BAE_LP_THEME: 'dark', BAE_PORTAL__EXTRA__DOME_ABOUT: 'https://about.example.org', BAE_PORTAL__EXTRA__SIOP: '{"enabled":true}' });
+        const config = load({
+            BAE_LP_CHAT_URL: 'https://chat.example.org',
+            BAE_LP_THEME: 'dark',
+            BAE_PORTAL__EXTRA__DOME_ABOUT: 'https://about.example.org',
+            BAE_PORTAL__EXTRA__SIOP: '{"enabled":true}'
+        });
 
-        expect(config.portal).toMatchObject({ chatUrl: 'https://chat.example.org', knowledgeBaseUrl: '', ticketingUrl: '', matomoId: '', matomoUrl: '', googleTagManagerId: '', theme: 'dark', extra: { domeAbout: 'https://about.example.org', siop: { enabled: true } } });
+        expect(config.portal).toMatchObject({
+            chatUrl: 'https://chat.example.org',
+            knowledgeBaseUrl: '',
+            ticketingUrl: '',
+            matomoId: '',
+            matomoUrl: '',
+            googleTagManagerId: '',
+            theme: 'dark',
+            extra: { domeAbout: 'https://about.example.org', siop: { enabled: true } }
+        });
     });
 
     // TO REMOVE with the variables themselves (see legacy-env.ts)
-    it('still reads the variables of the portal that are not the core\'s into portal.extra, until they are removed', () => {
+    it("still reads the variables of the portal that are not the core's into portal.extra, until they are removed", () => {
         const config = load({
             BAE_LP_DOME_TRUST: 'https://trust.example.org',
             BAE_LP_DOME_ABOUT: 'https://about.example.org',
@@ -434,9 +508,13 @@ describe('request size configuration', () => {
             domeRegisterCustomer: 'https://dome-marketplace.github.io/onboarding/',
             domePublish: 'https://knowledgebase.dome-marketplace.org/shelves/company-onboarding-process'
         });
-        expect(load({ BAE_LP_DOME_REGISTER: 'https://a', BAE_LP_DOME_REGISTER_CUSTOMER: 'https://b' }).portal.extra).toMatchObject({ domeRegister: 'https://a', domeRegisterCustomer: 'https://b' });
+        expect(
+            load({ BAE_LP_DOME_REGISTER: 'https://a', BAE_LP_DOME_REGISTER_CUSTOMER: 'https://b' }).portal.extra
+        ).toMatchObject({ domeRegister: 'https://a', domeRegisterCustomer: 'https://b' });
         // What is set in portal.extra wins over the legacy variable
-        expect(load({ BAE_LP_DOME_ABOUT: 'https://old', BAE_PORTAL__EXTRA__DOME_ABOUT: 'https://new' }).portal.extra).toMatchObject({ domeAbout: 'https://new' });
+        expect(
+            load({ BAE_LP_DOME_ABOUT: 'https://old', BAE_PORTAL__EXTRA__DOME_ABOUT: 'https://new' }).portal.extra
+        ).toMatchObject({ domeAbout: 'https://new' });
     });
 
     it('keeps the figures of the landing page for a day, waits ten minutes after a read that failed, and can change them', () => {
@@ -446,7 +524,18 @@ describe('request size configuration', () => {
     });
 
     it('has a default for each limit of what is taken or read at once, that can be changed and has to be a positive number', () => {
-        expect(load({}).limits).toEqual({ orderItems: 50, cartItems: 100, noteLength: 10000, notesPerRequest: 20, nameLength: 100, descriptionLength: 100000, plansPerQuery: 20, providersPerQuery: 50, providerCacheMs: 300000, readAll: { pageSize: 100, maxPages: 100 } });
+        expect(load({}).limits).toEqual({
+            orderItems: 50,
+            cartItems: 100,
+            noteLength: 10000,
+            notesPerRequest: 20,
+            nameLength: 100,
+            descriptionLength: 100000,
+            plansPerQuery: 20,
+            providersPerQuery: 50,
+            providerCacheMs: 300000,
+            readAll: { pageSize: 100, maxPages: 100 }
+        });
         expect(load({ BAE_LIMITS__ORDER_ITEMS: '200' }).limits.orderItems).toBe(200);
         expect(load({ BAE_LIMITS__READ_ALL__PAGE_SIZE: '50' }).limits.readAll.pageSize).toBe(50);
         expect(() => load({ BAE_LIMITS__NAME_LENGTH: '0' })).toThrow('limits.nameLength');
@@ -456,7 +545,11 @@ describe('request size configuration', () => {
     it('makes sure of the platform at start-up unless it is turned off, with the records and the categories of v11 by default', () => {
         const { catalog } = load({});
 
-        expect(catalog.bootstrap).toEqual({ enabled: true, retryDelayMs: 5000, records: { defaultCatalog: 'default', supportPackageSpec: 'global' } });
+        expect(catalog.bootstrap).toEqual({
+            enabled: true,
+            retryDelayMs: 5000,
+            records: { defaultCatalog: 'default', supportPackageSpec: 'global' }
+        });
         expect(catalog.defaultCatalogId).toBe('');
         expect(catalog.defaultCatalogName).toBe('default');
         expect(catalog.systemCategories.map((category) => category.key)).toEqual(['dataset', 'api', 'blueprint']);
@@ -465,11 +558,20 @@ describe('request size configuration', () => {
     });
 
     it('lets each of its settings be set, and refuses the ones that are not valid', () => {
-        const set = load({ BAE_CATALOG__BOOTSTRAP__RETRY_DELAY_MS: '250', BAE_CATALOG__BOOTSTRAP__RECORDS__DEFAULT_CATALOG: 'main', BAE_CATALOG__BOOTSTRAP__RECORDS__SUPPORT_PACKAGE_SPEC: 'spec' }).catalog.bootstrap;
+        const set = load({
+            BAE_CATALOG__BOOTSTRAP__RETRY_DELAY_MS: '250',
+            BAE_CATALOG__BOOTSTRAP__RECORDS__DEFAULT_CATALOG: 'main',
+            BAE_CATALOG__BOOTSTRAP__RECORDS__SUPPORT_PACKAGE_SPEC: 'spec'
+        }).catalog.bootstrap;
 
-        expect(set).toMatchObject({ retryDelayMs: 250, records: { defaultCatalog: 'main', supportPackageSpec: 'spec' } });
+        expect(set).toMatchObject({
+            retryDelayMs: 250,
+            records: { defaultCatalog: 'main', supportPackageSpec: 'spec' }
+        });
         expect(() => load({ BAE_CATALOG__BOOTSTRAP__RETRY_DELAY_MS: '0' })).toThrow('catalog.bootstrap.retryDelayMs');
-        expect(() => load({ BAE_CATALOG__BOOTSTRAP__RECORDS__DEFAULT_CATALOG: '' })).toThrow('catalog.bootstrap.records.defaultCatalog');
+        expect(() => load({ BAE_CATALOG__BOOTSTRAP__RECORDS__DEFAULT_CATALOG: '' })).toThrow(
+            'catalog.bootstrap.records.defaultCatalog'
+        );
         expect(() => load({ BAE_CATALOG__PARTY_LOCATION: 'not a url' })).toThrow('catalog.partyLocation');
     });
 
@@ -484,7 +586,12 @@ describe('datasets, file service and the other features of the portal', () => {
 
     it('starts the datasets and the access to APIs off, and the blueprints and the software on', () => {
         const config = load({});
-        expect([config.datasets.enabled, config.apiAccess.enabled, config.blueprints.enabled, config.software.enabled]).toEqual([false, false, true, true]);
+        expect([
+            config.datasets.enabled,
+            config.apiAccess.enabled,
+            config.blueprints.enabled,
+            config.software.enabled
+        ]).toEqual([false, false, true, true]);
         expect(config.fileService).toEqual({
             enabled: false,
             url: 'http://file-service:8081',
@@ -495,10 +602,14 @@ describe('datasets, file service and the other features of the portal', () => {
     });
 
     it('accepts the legacy variables: the datasets are on only with "true", the blueprints are off only with "false"', () => {
-        expect(load({ BAE_LP_DATASETS_ENABLED: 'yes', BAE_LP_API_ACCESS_ENABLED: 'true' }).datasets.enabled).toBe(false);
+        expect(load({ BAE_LP_DATASETS_ENABLED: 'yes', BAE_LP_API_ACCESS_ENABLED: 'true' }).datasets.enabled).toBe(
+            false
+        );
         expect(load({ BAE_LP_API_ACCESS_ENABLED: 'true' }).apiAccess.enabled).toBe(true);
         expect(load({ BAE_LP_BLUEPRINTS_ENABLED: 'no' }).blueprints.enabled).toBe(true);
-        expect(load({ BAE_LP_BLUEPRINTS_ENABLED: 'false', BAE_LP_SOFTWARE_ENABLED: 'false' }).software.enabled).toBe(false);
+        expect(load({ BAE_LP_BLUEPRINTS_ENABLED: 'false', BAE_LP_SOFTWARE_ENABLED: 'false' }).software.enabled).toBe(
+            false
+        );
         expect(
             load({
                 BAE_LP_FILE_SERVICE_ENABLED: 'true',
@@ -508,21 +619,54 @@ describe('datasets, file service and the other features of the portal', () => {
                 BAE_LP_FILE_SERVICE_MAX_SIZE_MB: '5',
                 BAE_LP_FILE_SERVICE_ACCEPTED_TYPES: '.csv'
             }).fileService
-        ).toEqual({ enabled: true, url: 'http://files:9000', token: 'tok', timeoutMs: 60000, maxSizeMb: 5, acceptedTypes: '.csv' });
+        ).toEqual({
+            enabled: true,
+            url: 'http://files:9000',
+            token: 'tok',
+            timeoutMs: 60000,
+            maxSizeMb: 5,
+            acceptedTypes: '.csv'
+        });
     });
 });
 
 describe('the blog, the analytics, the compliance and the DOME extension', () => {
     const load = (env: NodeJS.ProcessEnv) => loadStaticConfig({ defaultsPath: DEFAULTS_PATH, env });
 
+    it('has the schemas of the model under a versioned address, and only that address allowed, until a variable says otherwise', () => {
+        const base = 'https://tm-forum-model-66feba.pages.o-cei.eu/schemas/';
+        expect(load({}).catalog).toMatchObject({
+            blueprintSchema: `${base}v1/blueprint-product-spec.json`,
+            deploymentDefinitionSchema: `${base}v1/deployment-definition.json`,
+            schemaAllowList: [base]
+        });
+        const changed = load({
+            BAE_LP_DEPLOYMENT_DEFINITION_SCHEMA: 'https://schemas.example.org/deployment.json',
+            BAE_LP_SCHEMA_ALLOWED_PREFIXES: ' https://schemas.example.org/ , ,https://other.example.org/v2/ '
+        }).catalog;
+        expect(changed.deploymentDefinitionSchema).toBe('https://schemas.example.org/deployment.json');
+        expect(changed.schemaAllowList).toEqual(['https://schemas.example.org/', 'https://other.example.org/v2/']);
+    });
+
     it('has the compliance settings of v11 and takes the address of its service from the legacy variable', () => {
-        expect(load({}).compliance).toMatchObject({ enabled: true, serverUrl: '', timeoutMs: 120000, maxFiles: 20, maxFileMb: 20, fileOrigins: [] });
-        expect(load({ BAE_LP_COMPLIANCE_SERVER_URL: 'https://compliance.example.org' }).compliance.serverUrl).toBe('https://compliance.example.org');
+        expect(load({}).compliance).toMatchObject({
+            enabled: true,
+            serverUrl: '',
+            timeoutMs: 120000,
+            maxFiles: 20,
+            maxFileMb: 20,
+            fileOrigins: []
+        });
+        expect(load({ BAE_LP_COMPLIANCE_SERVER_URL: 'https://compliance.example.org' }).compliance.serverUrl).toBe(
+            'https://compliance.example.org'
+        );
         expect(load({ BAE_COMPLIANCE__ENABLED: 'false' }).compliance.enabled).toBe(false);
     });
 
     it('has the analytics settings of v11, from the legacy variables, and the blog on', () => {
-        expect(load({ BAE_LP_ANALYTICS_URL: 'https://superset.example.org' }).analytics.url).toBe('https://superset.example.org');
+        expect(load({ BAE_LP_ANALYTICS_URL: 'https://superset.example.org' }).analytics.url).toBe(
+            'https://superset.example.org'
+        );
         expect(load({ BAE_LP_ANALYTICS_ENABLED: 'true' }).analytics.enabled).toBe(true);
         expect(load({}).blog.enabled).toBe(true);
         expect(load({ BAE_BLOG__ENABLED: 'false' }).blog.enabled).toBe(false);
@@ -587,7 +731,10 @@ describe('the login with verifiable credentials', () => {
         expect(load({ ...complete, BAE_LP_SIOP_ENABLED: 'yes' }).auth.vc.enabled).toBe(false);
         expect(() => load({ BAE_LP_SIOP_ENABLED: 'true' })).toThrow('required when auth.vc.enabled');
         expect(() => load({ ...complete, BAE_LP_SIOP_PRIVATE_KEY: '' })).toThrow('required when auth.vc.enabled');
-        expect(load({ ...complete, BAE_LP_SIOP_PRIVATE_KEY: '', BAE_LP_SIOP_PRIVATE_KEY_PEM: '/keys/proxy.pem' }).auth.vc.privateKeyFile).toBe('/keys/proxy.pem');
+        expect(
+            load({ ...complete, BAE_LP_SIOP_PRIVATE_KEY: '', BAE_LP_SIOP_PRIVATE_KEY_PEM: '/keys/proxy.pem' }).auth.vc
+                .privateKeyFile
+        ).toBe('/keys/proxy.pem');
     });
 });
 
@@ -600,19 +747,42 @@ describe('the settings of MongoDB', () => {
     });
 
     it('takes the uri, or the parts, from the variables', () => {
-        expect(load({ BAE_MONGO__URI: 'mongodb://db1,db2/bae?replicaSet=rs' }).mongo.uri).toBe('mongodb://db1,db2/bae?replicaSet=rs');
+        expect(load({ BAE_MONGO__URI: 'mongodb://db1,db2/bae?replicaSet=rs' }).mongo.uri).toBe(
+            'mongodb://db1,db2/bae?replicaSet=rs'
+        );
         expect(
-            load({ BAE_MONGO__HOST: 'db', BAE_MONGO__PORT: '27018', BAE_MONGO__DATABASE: 'bae', BAE_MONGO__USER: 'ana', BAE_MONGO__PASSWORD: 'secret', BAE_MONGO__AUTH_SOURCE: 'admin' }).mongo
-        ).toMatchObject({ host: 'db', port: 27018, database: 'bae', user: 'ana', password: 'secret', authSource: 'admin' });
+            load({
+                BAE_MONGO__HOST: 'db',
+                BAE_MONGO__PORT: '27018',
+                BAE_MONGO__DATABASE: 'bae',
+                BAE_MONGO__USER: 'ana',
+                BAE_MONGO__PASSWORD: 'secret',
+                BAE_MONGO__AUTH_SOURCE: 'admin'
+            }).mongo
+        ).toMatchObject({
+            host: 'db',
+            port: 27018,
+            database: 'bae',
+            user: 'ana',
+            password: 'secret',
+            authSource: 'admin'
+        });
     });
 
     it('still takes the variables of version 11 and makes the uri of them', () => {
-        expect(load({ BAE_LP_MONGO_SERVER: 'localhost', BAE_LP_MONGO_PORT: '27017', BAE_LP_MONGO_DB: 'producer_belp_db' }).mongo.uri).toBe('mongodb://localhost:27017/producer_belp_db');
+        expect(
+            load({ BAE_LP_MONGO_SERVER: 'localhost', BAE_LP_MONGO_PORT: '27017', BAE_LP_MONGO_DB: 'producer_belp_db' })
+                .mongo.uri
+        ).toBe('mongodb://localhost:27017/producer_belp_db');
     });
 
     it('refuses the uri together with any of the parts', () => {
-        expect(() => load({ BAE_MONGO__URI: 'mongodb://db/bae', BAE_MONGO__HOST: 'db' })).toThrow('mongo.uri cannot be given together');
-        expect(() => load({ BAE_LP_MONGO_SERVER: 'db', BAE_MONGO__USER: 'ana', BAE_MONGO__PASSWORD: 'x' })).toThrow('mongo.uri cannot be given together');
+        expect(() => load({ BAE_MONGO__URI: 'mongodb://db/bae', BAE_MONGO__HOST: 'db' })).toThrow(
+            'mongo.uri cannot be given together'
+        );
+        expect(() => load({ BAE_LP_MONGO_SERVER: 'db', BAE_MONGO__USER: 'ana', BAE_MONGO__PASSWORD: 'x' })).toThrow(
+            'mongo.uri cannot be given together'
+        );
     });
 
     it('refuses a user without a password and a password without a user', () => {
@@ -662,10 +832,12 @@ describe('metrics configuration', () => {
     });
 
     it('refuses the port of the application, a path that is not absolute and a prefix that is not a name', () => {
-        expect(() => load({ BAE_METRICS__ENABLED: 'true', BAE_METRICS__PORT: '8004' })).toThrow('must differ from app.port');
+        expect(() => load({ BAE_METRICS__ENABLED: 'true', BAE_METRICS__PORT: '8004' })).toThrow(
+            'must differ from app.port'
+        );
         expect(() => load({ BAE_METRICS__PATH: 'metrics' })).toThrow('metrics.path');
         expect(() => load({ BAE_METRICS__PREFIX: '1-bad' })).toThrow('metrics.prefix');
-        expect(() => load({ BAE_METRICS__PREFIX: 'bae_' })).toThrow('must not end with an underscore')
+        expect(() => load({ BAE_METRICS__PREFIX: 'bae_' })).toThrow('must not end with an underscore');
     });
 
     it('does not mind the port of the application while it is off', () => {

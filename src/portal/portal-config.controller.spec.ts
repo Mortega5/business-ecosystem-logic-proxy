@@ -28,7 +28,11 @@ const documents = new Documents();
 @Module({
     imports: [AppConfigModule, LoggingModule, AuthModule, FakeFeaturesModule, TmfModule],
     controllers: [PortalConfigController],
-    providers: [PortalConfigService, PortalConfigContributors, { provide: ConfigDocumentRepository, useValue: documents }]
+    providers: [
+        PortalConfigService,
+        PortalConfigContributors,
+        { provide: ConfigDocumentRepository, useValue: documents }
+    ]
 })
 class Root {}
 
@@ -36,12 +40,18 @@ const ENV = {
     BAE_PORTAL__CHAT_URL: 'https://chat.example.org',
     BAE_PORTAL__THEME: 'dark',
     // What a deployment adds: a key of its own, an object that adds to one of the proxy's, and keys that the proxy sets itself
-    BAE_PORTAL__EXTRA: JSON.stringify({ about: 'https://about.example.org', roles: { certifier: 'certifier', seller: 'forged' }, chat: 'forged', siop: { enabled: true } })
+    BAE_PORTAL__EXTRA: JSON.stringify({
+        about: 'https://about.example.org',
+        roles: { certifier: 'certifier', seller: 'forged' },
+        chat: 'forged',
+        siop: { enabled: true }
+    })
 };
 
 let app: NestExpressApplication;
 let url: string;
-const read = async (): Promise<Record<string, unknown>> => (await (await fetch(`${url}/config`)).json()) as Record<string, unknown>;
+const read = async (): Promise<Record<string, unknown>> =>
+    (await (await fetch(`${url}/config`)).json()) as Record<string, unknown>;
 
 beforeAll(async () => {
     Object.assign(process.env, ENV);
@@ -64,7 +74,13 @@ describe('GET /config', () => {
 
         expect(res.status).toBe(200);
         expect(body).toMatchObject({
-            roles: { seller: 'Seller', customer: 'Buyer', admin: 'admin', orgAdmin: 'orgAdmin', certifier: 'certifier' },
+            roles: {
+                seller: 'Seller',
+                customer: 'Buyer',
+                admin: 'admin',
+                orgAdmin: 'orgAdmin',
+                certifier: 'certifier'
+            },
             chat: 'https://chat.example.org',
             theme: 'dark',
             matomoId: '',
@@ -72,6 +88,8 @@ describe('GET /config', () => {
             defaultId: 'urn:ngsi-ld:catalog:default',
             systemCategories: { api: 'urn:ngsi-ld:category:api' },
             reservedCatalogNames: ['dataset', 'api', 'blueprint'],
+            deploymentDefinitionSchema:
+                'https://tm-forum-model-66feba.pages.o-cei.eu/schemas/v1/deployment-definition.json',
             quotesEnabled: true,
             purchaseEnabled: false,
             quoteApi: '/quote/quoteManagement',
@@ -89,20 +107,50 @@ describe('GET /config', () => {
         // The login with credentials is the proxy's: it is off here, and what the deployment adds does not turn it on
         expect(body['siop']).toEqual({ enabled: false });
         expect(body['chat']).toBe('https://chat.example.org');
-        expect(body['roles']).toEqual({ seller: 'Seller', customer: 'Buyer', admin: 'admin', orgAdmin: 'orgAdmin', certifier: 'certifier' });
+        expect(body['roles']).toEqual({
+            seller: 'Seller',
+            customer: 'Buyer',
+            admin: 'admin',
+            orgAdmin: 'orgAdmin',
+            certifier: 'certifier'
+        });
     });
 
     it('has the filters of a new marketplace, or the ones that were saved with the placement that is missing', async () => {
-        expect((await read())['searchFilters']).toEqual({ primaryCategoriesMode: 'catalogFirstLevel', primaryRootName: '', filters: [] });
+        expect((await read())['searchFilters']).toEqual({
+            primaryCategoriesMode: 'catalogFirstLevel',
+            primaryRootName: '',
+            filters: []
+        });
 
-        documents.stored = { id: 'search-filters', searchFilters: { primaryCategoriesMode: 'x', filters: [{ source: 'categoryRoot', id: 'a' }, { source: 'categoryRoot', id: 'b', offerFormPlacement: 'top' }, { source: 'other' }, 7] } };
+        documents.stored = {
+            id: 'search-filters',
+            searchFilters: {
+                primaryCategoriesMode: 'x',
+                filters: [
+                    { source: 'categoryRoot', id: 'a' },
+                    { source: 'categoryRoot', id: 'b', offerFormPlacement: 'top' },
+                    { source: 'other' },
+                    7
+                ]
+            }
+        };
         expect((await read())['searchFilters']).toEqual({
             primaryCategoriesMode: 'x',
-            filters: [{ source: 'categoryRoot', id: 'a', offerFormPlacement: 'none' }, { source: 'categoryRoot', id: 'b', offerFormPlacement: 'top' }, { source: 'other' }, 7]
+            filters: [
+                { source: 'categoryRoot', id: 'a', offerFormPlacement: 'none' },
+                { source: 'categoryRoot', id: 'b', offerFormPlacement: 'top' },
+                { source: 'other' },
+                7
+            ]
         });
 
         documents.stored = { id: 'search-filters', searchFilters: 'broken' };
-        expect((await read())['searchFilters']).toEqual({ primaryCategoriesMode: 'catalogFirstLevel', primaryRootName: '', filters: [] });
+        expect((await read())['searchFilters']).toEqual({
+            primaryCategoriesMode: 'catalogFirstLevel',
+            primaryRootName: '',
+            filters: []
+        });
         documents.stored = undefined;
     });
 
@@ -112,7 +160,11 @@ describe('GET /config', () => {
         const res = await fetch(`${url}/config`);
 
         expect(res.status).toBe(200);
-        expect(((await res.json()) as { searchFilters: unknown }).searchFilters).toEqual({ primaryCategoriesMode: 'catalogFirstLevel', primaryRootName: '', filters: [] });
+        expect(((await res.json()) as { searchFilters: unknown }).searchFilters).toEqual({
+            primaryCategoriesMode: 'catalogFirstLevel',
+            primaryRootName: '',
+            filters: []
+        });
         documents.broken = false;
     });
 

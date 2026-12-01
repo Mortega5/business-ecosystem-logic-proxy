@@ -100,6 +100,7 @@ const VALUES: [string, string][] = [
     ['catalog.defaultCatalogName', 'BAE_LP_DEFAULT_CATALOG_NAME'],
     ['catalog.priceCompSchema', 'BAE_LP_PRICE_COMP_SCHEMA'],
     ['catalog.blueprintSchema', 'BAE_LP_BLUEPRINT_SCHEMA'],
+    ['catalog.deploymentDefinitionSchema', 'BAE_LP_DEPLOYMENT_DEFINITION_SCHEMA'],
     ['fileService.url', 'BAE_LP_FILE_SERVICE_URL'],
     ['fileService.token', 'BAE_LP_FILE_SERVICE_TOKEN'],
     ['fileService.timeoutMs', 'BAE_LP_FILE_SERVICE_TIMEOUT'],
@@ -198,10 +199,11 @@ const PORTAL_EXTRA_VARIABLES: [key: string, variable: string][] = [
     ['portal.extra.learUrl', 'BAE_LP_LEAR_URL']
 ];
 
-// The lists of the login with credentials are separated by commas
+// The lists of the login with credentials and of the schema prefixes are separated by commas
 const COMMA_LISTS: [string, string][] = [
     ['auth.vc.operators', 'BAE_LP_SIOP_OPERATORS'],
-    ['auth.vc.certIssuers', 'BAE_LP_SIOP_CERT_ISSUERS']
+    ['auth.vc.certIssuers', 'BAE_LP_SIOP_CERT_ISSUERS'],
+    ['catalog.schemaAllowList', 'BAE_LP_SCHEMA_ALLOWED_PREFIXES']
 ];
 const LIST_KEYS = new Set(COMMA_LISTS.map(([key]) => key));
 const commaListRules: LegacyRule[] = COMMA_LISTS.map(([key, variable]) => ({

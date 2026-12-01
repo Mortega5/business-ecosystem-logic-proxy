@@ -158,7 +158,11 @@ catalogManagement:
 catalog:
   offeringSchema: https://raw.githubusercontent.com/DOME-Marketplace/tmf-api/refs/heads/main/DOME/ExternallyBilled.schema.json
   priceCompSchema: https://raw.githubusercontent.com/DOME-Marketplace/tmf-api/refs/heads/main/DOME/PriceComponent.schema.json
-  blueprintSchema: https://gist.githubusercontent.com/vramperez/8a16d77f6fc2cdf5fea22dc11b325d52/raw/ad9ef7a1e933cd079732279218609141a731e3b2/blueprint-product-spec.json
+  # The model schemas are published under a versioned path: a version is never rewritten, a breaking change is a new one
+  blueprintSchema: https://tm-forum-model-66feba.pages.o-cei.eu/schemas/v1/blueprint-product-spec.json
+  deploymentDefinitionSchema: https://tm-forum-model-66feba.pages.o-cei.eu/schemas/v1/deployment-definition.json
+  schemaAllowList:
+    - https://tm-forum-model-66feba.pages.o-cei.eu/schemas/
   partyLocation: https://raw.githubusercontent.com/DOME-Marketplace/tmf-api/refs/heads/main/schemas/EngagedParty/RelatedParty.schema.json
   defaultCatalogId: ""
   defaultCatalogName: default

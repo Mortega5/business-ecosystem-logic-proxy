@@ -378,6 +378,10 @@ export const ConfigSchema = z
             offeringSchema: z.url(),
             priceCompSchema: z.url(),
             blueprintSchema: z.url(),
+            // The schema that the deployment of a software package is published against, and the prefixes a `@schemaLocation` of that
+            // deployment may have: the proxy fetches the schema it points to, so it never follows any other address
+            deploymentDefinitionSchema: z.url(),
+            schemaAllowList: z.array(z.url()),
             partyLocation: z.url(),
             // The default catalog lists the root categories the marketplace shows. When this id is set it is the one that is used (it has
             // to exist); otherwise the start-up finds the stored one, the one marked with the catalog type `default`, or makes one
