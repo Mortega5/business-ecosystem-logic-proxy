@@ -247,3 +247,40 @@ describe('the rest of /charging', () => {
         expect(upstream.seen).toBeUndefined();
     });
 });
+
+describe('GET /charging/media/assets/:orgId/:img', () => {
+    it('asks the backend for the image, with no session, and gives back the bytes as they are', async () => {
+        const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00]);
+        upstream.answer((res) => {
+            res.writeHead(200, { 'content-type': 'image/png' });
+            res.end(bytes);
+        });
+
+        const res = await call('/charging/media/assets/org-1/logo.png');
+
+        expect(res.status).toBe(200);
+        expect(res.headers.get('content-type')).toBe('image/png');
+        expect(res.headers.get('cache-control')).toBe('private');
+        expect(Buffer.from(await res.arrayBuffer())).toEqual(bytes);
+        expect(upstream.seen).toMatchObject({ method: 'GET', url: '/charging/media/assets/org-1/logo.png' });
+        expect(upstream.seen?.headers['x-party-id']).toBeUndefined();
+    });
+
+    it('is asked for with the identity of whoever is logged in, and passes on a refusal of the backend', async () => {
+        upstream.answer((res) => upstream.json(res, 403, '{"error":"no"}'));
+        const res = await call('/charging/media/assets/org-1/logo.png', { headers: LOGGED_IN });
+
+        expect(res.status).toBe(403);
+        expect(upstream.seen?.headers).toMatchObject({ 'x-party-id': 'p-ana' });
+    });
+
+    it.each(['/charging/media/assets/org-1/..', '/charging/media/assets/..%2f..%2fapi/x', '/charging/media/assets/org-1/a%2f..%2fb'])('does not let %s out of the folder', async (path) => {
+        expect((await call(path)).status).toBeGreaterThanOrEqual(400);
+        expect(upstream.seen).toBeUndefined();
+    });
+
+    it('stays closed for the rest of /charging/media', async () => {
+        expect((await call('/charging/media/other/x/y.png', { headers: LOGGED_IN })).status).toBe(404);
+        expect(upstream.seen).toBeUndefined();
+    });
+});
