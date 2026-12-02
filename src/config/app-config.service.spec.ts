@@ -54,6 +54,7 @@ const VALUE: AppConfig = {
             verifierJwksPath: '/.well-known/jwks',
             operators: [],
             certIssuers: [],
+            rolesFromCredential: false,
             bindPollToSession: true
         },
         session: { maxAgeMs: 86400000, cookieSecure: 'auto', cookieSameSite: 'lax' }

@@ -8,6 +8,8 @@ export interface CredentialPolicy {
     roles: { admin: string, customer: string, seller: string, orgAdmin: string, certifier: string };
     /** Issuers, or organisation identifiers, whose users are administrators of the platform. */
     operators: string[];
+    /** Whether the roles of the organisation of a credential of the FIWARE issuer are the ones that it gives; off, they are all of them, as in v11. */
+    rolesFromCredential: boolean;
 }
 
 /** The token is not a credential: it carries none. A credential that is there and is wrong is another error, which is not this one. */
@@ -99,26 +101,40 @@ interface Subject {
     organization: ProfileOrganization;
 }
 
-/** The credential of the issuer of FIWARE: the person, with the roles it says, in an organisation that is the issuer. */
+const namesOf = (group: unknown): string[] =>
+    isRecord(group) && Array.isArray(group['names'])
+        ? group['names'].filter((name): name is string => typeof name === 'string')
+        : [];
+
+/**
+ * The credential of the issuer of FIWARE: the person, in an organisation that is the issuer. With `rolesFromCredential` only the roles
+ * that are for the organisation (the target is the issuer) count, and the organisation is always a customer and is a seller or an
+ * administrator only when they say so. Without it, as in v11, the person has the roles of the first group and the organisation has all
+ * of them.
+ */
 const defaultSubject = (subject: Json, issuer: string, policy: CredentialPolicy): Subject => {
     const email = text(subject['email']);
     const groups = Array.isArray(subject['roles']) ? (subject['roles'] as unknown[]) : [];
-    const first = groups[0];
-    const names =
-        isRecord(first) && Array.isArray(first['names'])
-            ? first['names'].filter((name): name is string => typeof name === 'string')
-            : [];
+    const { customer, seller, orgAdmin } = policy.roles;
+    let roleNames: string[];
+    let organizationRoles: string[];
+    if (policy.rolesFromCredential) {
+        roleNames = [...new Set(groups.filter((group) => isRecord(group) && group['target'] === issuer).flatMap(namesOf))];
+        const ofOrganization = [seller, orgAdmin].filter((platform) =>
+            roleNames.some((name) => name.toLowerCase() === platform.toLowerCase())
+        );
+        organizationRoles = [customer, ...ofOrganization];
+    } else {
+        roleNames = namesOf(groups[0]);
+        organizationRoles = [seller, customer, orgAdmin];
+    }
     return {
         id: email ?? `${issuer}:individual`,
         email: email ?? `${issuer.replaceAll(':', '.')}@email.com`,
         familyName: text(subject['familyName']),
         firstName: text(subject['firstName']),
-        roles: names.map(role),
-        organization: {
-            id: issuer,
-            name: issuer,
-            roles: [policy.roles.seller, policy.roles.customer, policy.roles.orgAdmin].map(role)
-        }
+        roles: roleNames.map(role),
+        organization: { id: issuer, name: issuer, roles: organizationRoles.map(role) }
     };
 };
 

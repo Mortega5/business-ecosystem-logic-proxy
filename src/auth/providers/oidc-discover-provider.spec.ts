@@ -176,7 +176,8 @@ describe('OidcDiscoverProvider: the claims of a login', () => {
 describe('OidcDiscoverProvider: a token that carries a credential', () => {
     const credentialPolicy = {
         roles: { admin: 'admin', customer: 'customer', seller: 'seller', orgAdmin: 'manager', certifier: 'certifier' },
-        operators: []
+        operators: [],
+        rolesFromCredential: false
     };
     const credential = (mandatee: object = {}) => ({
         sub: 'did:web:verifier.example.org',

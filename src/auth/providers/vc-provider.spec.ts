@@ -44,7 +44,8 @@ const provider = (fetcher: typeof fetch, extra: Partial<ConstructorParameters<ty
                 orgAdmin: 'manager',
                 certifier: 'certifier'
             },
-            operators: []
+            operators: [],
+            rolesFromCredential: false
         },
         timeoutMs: 1000,
         fetcher,

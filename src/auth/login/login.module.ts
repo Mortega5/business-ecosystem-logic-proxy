@@ -1,4 +1,5 @@
 import { Module, type MiddlewareConsumer, type NestModule, type OnModuleInit } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { AppConfigService } from '../../config/app-config.service';
 import { PartyRegistry } from '../profile/party-registry';
 import { createMainIdentityProvider } from '../providers/identity-provider-factory';
@@ -16,17 +17,28 @@ import { VcLoginService } from './vc-login.service';
  * the provider and take them back. It refuses to start without the settings of the provider or the secret of the session.
  */
 // The routes of the login with credentials come first: `/auth/vc/callback` would also be taken for the callback of a provider called vc
-@Module({ controllers: [VcLoginController, LoginController], providers: [LoginService, VcLoginService, VcEnabledGuard] })
+@Module({
+    controllers: [VcLoginController, LoginController],
+    providers: [LoginService, VcLoginService, VcEnabledGuard]
+})
 export class LoginModule implements NestModule, OnModuleInit {
     constructor(
         private readonly config: AppConfigService,
         private readonly store: AuthStore,
         private readonly registry: IdentityProviderRegistry,
-        private readonly parties: PartyRegistry
-    ) {}
+        private readonly parties: PartyRegistry,
+        private readonly logger: PinoLogger
+    ) {
+        this.logger.setContext(LoginModule.name);
+    }
 
     onModuleInit(): void {
         const { auth } = this.config;
+        if (!auth.vc.rolesFromCredential && (auth.vc.enabled || auth.idp.provider === 'oidc-discover')) {
+            this.logger.warn(
+                'auth.vc.rolesFromCredential is off: every organisation that a credential of the FIWARE issuer names is a customer, a seller and an administrator, whatever the credential says'
+            );
+        }
         // The login with credentials, when it is on, takes the place of the provider of `auth.idp`
         const { provider, callbackUrl } = createMainIdentityProvider(auth, {
             timeoutMs: auth.idpTimeoutMs,

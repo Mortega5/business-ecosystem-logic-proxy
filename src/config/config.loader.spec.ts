@@ -355,6 +355,7 @@ describe('authentication configuration', () => {
                 verifierJwksPath: '/.well-known/jwks',
                 operators: [],
                 certIssuers: [],
+                rolesFromCredential: false,
                 bindPollToSession: true
             }
         });
@@ -748,6 +749,7 @@ describe('the login with verifiable credentials', () => {
             verifierJwksPath: '/.well-known/jwks',
             operators: [],
             certIssuers: [],
+            rolesFromCredential: false,
             bindPollToSession: true
         });
     });

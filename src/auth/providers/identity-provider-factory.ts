@@ -22,21 +22,36 @@ export interface ProviderDependencies {
     organizationName: (group: string) => Promise<string | undefined>;
     /** Issuers, or organisation identifiers, whose users are administrators when the token carries a credential. */
     operators?: string[];
+    /** Whether the roles of an organisation that a credential of the FIWARE issuer names are the ones it gives. */
+    rolesFromCredential?: boolean;
     fetcher?: Fetcher;
 }
 
 /** The settings the provider needs; it refuses to be built, naming what is missing, when one is not there. */
-const required = <K extends keyof IdpSettings>(idp: IdpSettings, keys: K[]): { [P in K]-?: NonNullable<IdpSettings[P]> } => {
+const required = <K extends keyof IdpSettings>(
+    idp: IdpSettings,
+    keys: K[]
+): { [P in K]-?: NonNullable<IdpSettings[P]> } => {
     const missing = keys.filter((key) => idp[key] === undefined);
     if (missing.length > 0) {
-        throw new Error(`${missing.map((key) => `auth.idp.${key}`).join(', ')} required when auth.idp.provider is ${idp.provider}`);
+        throw new Error(
+            `${missing.map((key) => `auth.idp.${key}`).join(', ')} required when auth.idp.provider is ${idp.provider}`
+        );
     }
     return idp as unknown as { [P in K]-?: NonNullable<IdpSettings[P]> };
 };
 
 /** The main identity provider of the configuration, called `local`, or an error at start-up that says what the configuration lacks. */
-export const createIdentityProvider = (idp: IdpSettings, dependencies: ProviderDependencies, id = 'local'): IdentityProvider => {
-    const common = { id, timeoutMs: dependencies.timeoutMs, ...(dependencies.fetcher === undefined ? {} : { fetcher: dependencies.fetcher }) };
+export const createIdentityProvider = (
+    idp: IdpSettings,
+    dependencies: ProviderDependencies,
+    id = 'local'
+): IdentityProvider => {
+    const common = {
+        id,
+        timeoutMs: dependencies.timeoutMs,
+        ...(dependencies.fetcher === undefined ? {} : { fetcher: dependencies.fetcher })
+    };
     switch (idp.provider) {
         case 'keycloak': {
             const settings = required(idp, ['server', 'clientId', 'clientSecret', 'callbackUrl', 'realm']);
@@ -55,7 +70,12 @@ export const createIdentityProvider = (idp: IdpSettings, dependencies: ProviderD
         case 'aimarket':
         case 'fiware': {
             // There is no default key: a fixed one would let anybody who knows it sign a token
-            const settings = required(idp, idp.oidcEnabled ? ['server', 'clientId', 'clientSecret', 'callbackUrl', 'oidcKey'] : ['server', 'clientId', 'clientSecret', 'callbackUrl']);
+            const settings = required(
+                idp,
+                idp.oidcEnabled
+                    ? ['server', 'clientId', 'clientSecret', 'callbackUrl', 'oidcKey']
+                    : ['server', 'clientId', 'clientSecret', 'callbackUrl']
+            );
             const Provider = idp.provider === 'aimarket' ? AimarketProvider : FiwareProvider;
             return new Provider({
                 ...common,
@@ -63,7 +83,8 @@ export const createIdentityProvider = (idp: IdpSettings, dependencies: ProviderD
                 clientId: settings.clientId,
                 clientSecret: settings.clientSecret,
                 // What v11 asked for: with OIDC the token is a JWT (the AI Market does not need `openid`), without it all the data
-                scope: idp.scopes ?? (idp.oidcEnabled ? (idp.provider === 'aimarket' ? 'jwt' : 'jwt,openid') : 'all_info'),
+                scope:
+                    idp.scopes ?? (idp.oidcEnabled ? (idp.provider === 'aimarket' ? 'jwt' : 'jwt,openid') : 'all_info'),
                 ...(idp.oidcEnabled && idp.oidcKey !== undefined ? { key: idp.oidcKey } : {}),
                 ...(idp.defaultRole === undefined ? {} : { defaultRole: idp.defaultRole })
             });
@@ -81,7 +102,9 @@ export const createIdentityProvider = (idp: IdpSettings, dependencies: ProviderD
         case 'oidc-discover': {
             const settings = required(idp, ['clientId', 'clientSecret', 'callbackUrl']);
             if (idp.server === undefined && idp.discoveryUrl === undefined) {
-                throw new Error('auth.idp.server or auth.idp.discoveryUrl required when auth.idp.provider is oidc-discover');
+                throw new Error(
+                    'auth.idp.server or auth.idp.discoveryUrl required when auth.idp.provider is oidc-discover'
+                );
             }
             return new OidcDiscoverProvider({
                 ...common,
@@ -94,7 +117,11 @@ export const createIdentityProvider = (idp: IdpSettings, dependencies: ProviderD
                 ...(idp.discoveryUrl === undefined ? {} : { discoveryUrl: idp.discoveryUrl }),
                 ...(idp.defaultRole === undefined ? {} : { defaultRole: idp.defaultRole }),
                 ...(idp.audience === undefined ? {} : { audience: idp.audience }),
-                credentialPolicy: { roles: dependencies.roles, operators: dependencies.operators ?? [] }
+                credentialPolicy: {
+                    roles: dependencies.roles,
+                    operators: dependencies.operators ?? [],
+                    rolesFromCredential: dependencies.rolesFromCredential ?? false
+                }
             });
         }
         case 'i4trust': {
@@ -104,7 +131,13 @@ export const createIdentityProvider = (idp: IdpSettings, dependencies: ProviderD
                 roles: dependencies.roles,
                 ...(idp.jwksUrl === undefined
                     ? {}
-                    : { verifier: new JwksVerifier({ url: idp.jwksUrl, timeoutMs: dependencies.timeoutMs, ...(dependencies.fetcher === undefined ? {} : { fetcher: dependencies.fetcher }) }) }),
+                    : {
+                          verifier: new JwksVerifier({
+                              url: idp.jwksUrl,
+                              timeoutMs: dependencies.timeoutMs,
+                              ...(dependencies.fetcher === undefined ? {} : { fetcher: dependencies.fetcher })
+                          })
+                      }),
                 login: {
                     server: settings.server,
                     clientId: settings.clientId,
@@ -132,11 +165,15 @@ export const createMainIdentityProvider = (
     auth: AppConfig['auth'],
     dependencies: ProviderDependencies,
     id = 'local'
-): { provider: IdentityProvider; callbackUrl: string } => {
+): { provider: IdentityProvider, callbackUrl: string } => {
     const { vc } = auth;
     if (!vc.enabled) {
         const callbackUrl = auth.idp.callbackUrl;
-        const provider = createIdentityProvider(auth.idp, { ...dependencies, operators: vc.operators }, id);
+        const provider = createIdentityProvider(
+            auth.idp,
+            { ...dependencies, operators: vc.operators, rolesFromCredential: vc.rolesFromCredential },
+            id
+        );
         if (callbackUrl === undefined) {
             throw new Error(`auth.idp.callbackUrl required when auth.idp.provider is ${auth.idp.provider}`);
         }
@@ -144,7 +181,9 @@ export const createMainIdentityProvider = (
     }
     const { clientId, callbackUrl, verifierHost } = vc;
     if (clientId === undefined || callbackUrl === undefined || verifierHost === undefined) {
-        throw new Error('auth.vc.clientId, auth.vc.callbackUrl and auth.vc.verifierHost are required when auth.vc.enabled is true');
+        throw new Error(
+            'auth.vc.clientId, auth.vc.callbackUrl and auth.vc.verifierHost are required when auth.vc.enabled is true'
+        );
     }
     const provider = new VcProvider({
         id,
@@ -159,7 +198,7 @@ export const createMainIdentityProvider = (
         verifierTokenPath: vc.verifierTokenPath,
         verifierJwksPath: vc.verifierJwksPath,
         ...(vc.verifierIssuer === undefined ? {} : { verifierIssuer: vc.verifierIssuer }),
-        policy: { roles: auth.roles, operators: vc.operators },
+        policy: { roles: auth.roles, operators: vc.operators, rolesFromCredential: vc.rolesFromCredential },
         timeoutMs: dependencies.timeoutMs,
         ...(dependencies.fetcher === undefined ? {} : { fetcher: dependencies.fetcher })
     });
