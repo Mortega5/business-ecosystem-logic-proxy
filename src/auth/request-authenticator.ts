@@ -46,8 +46,8 @@ const tokenOf = (headers: IncomingHttpHeaders): string | undefined => {
 };
 
 /**
- * Who makes a request: the token of the headers, or else the one the session of the browser keeps. A token that is not valid is
- * a 401, never an anonymous request. `X-Organization` makes the user act for one of their organisations.
+ * Who makes a request: the token of the headers, or else the one the session of the browser keeps. A token of the headers that is not
+ * valid is a 401, never an anonymous request; a dead token of the session is dropped from it and the request goes on as anonymous. `X-Organization` makes the user act for one of their organisations.
  */
 @Injectable()
 export class RequestAuthenticator {
@@ -55,14 +55,26 @@ export class RequestAuthenticator {
 
     /** The user, or undefined when the request carries no identity. */
     async authenticate(req: RequestWithSession): Promise<AuthenticatedUser | undefined> {
-        const token = tokenOf(req.headers) ?? req.session?.accessToken;
+        const given = tokenOf(req.headers);
+        const token = given ?? req.session?.accessToken;
         if (token === undefined) {
             return undefined;
         }
         if (token === '') {
             throw new UnauthorizedError('It has not been possible to obtain your user info');
         }
-        return this.actingAs(await this.profiles.authenticate(token), header(req.headers, 'x-organization'));
+        let profile: UserProfile;
+        try {
+            profile = await this.profiles.authenticate(token);
+        } catch (err) {
+            // The token of a session is not the caller's choice: one that has died is forgotten, so the browser is anonymous again
+            if (given === undefined && err instanceof UnauthorizedError && req.session !== undefined) {
+                delete req.session.accessToken;
+                return undefined;
+            }
+            throw err;
+        }
+        return this.actingAs(profile, header(req.headers, 'x-organization'));
     }
 
     private actingAs(profile: UserProfile, organizationId: string | undefined): AuthenticatedUser {
