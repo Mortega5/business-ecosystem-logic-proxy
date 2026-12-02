@@ -8,7 +8,7 @@ import { OperatorService } from '../../operator/operator.service';
 import { AS_JSON, PRIVATE } from '../http-options';
 import { OwnedResources } from '../owned-resources';
 import { NormalizedParties, type PartyRef } from '../normalized-parties';
-import { callerParty, isRecord, isRelatedAs } from '../related-party';
+import { callerParty, isRecord, isRelatedAs, partiesInRole, partyIdsInRole } from '../related-party';
 import { isResourceId } from '../resource-id.pipe';
 import { parseJson } from '../specification/specifications';
 import { TmfProxy } from '../tmf-proxy';
@@ -125,7 +125,7 @@ export class Orders {
         if (!Array.isArray(parties)) {
             throw new DomainError('A product order must contain a relatedParty field', 400);
         }
-        const customers = parties.filter((party): party is Json => isRecord(party) && String(party['role']).toLowerCase() === this.roles.customer.toLowerCase());
+        const customers = partiesInRole(parties, this.roles.customer);
         if (customers.length === 0) {
             throw new ForbiddenError('It is required to specify a customer in the relatedParty field');
         }
@@ -201,7 +201,7 @@ export class Orders {
         if (!isRecord(productOffering)) {
             throw new DomainError(`The product order item ${label} must contain a productOffering field`, 400);
         }
-        if (Array.isArray(product['relatedParty']) && product['relatedParty'].some((party) => isRecord(party) && String(party['role']).toLowerCase() === this.roles.customer.toLowerCase() && party['id'] !== partyId)) {
+        if (partiesInRole(product['relatedParty'], this.roles.customer).some((party) => party['id'] !== partyId)) {
             throw new ForbiddenError(`The customer specified in the order item ${label} is not the user making the request`);
         }
         return [...new Set(await this.offeringSellers(req, productOffering['id'], label, partyId, 0))];
@@ -216,7 +216,7 @@ export class Orders {
         const parties = offering['relatedParty'];
         if (Array.isArray(parties) && parties.length > 0) {
             // An offer for a buyer is only ordered by that buyer
-            const buyers = parties.filter((party): party is Json => isRecord(party) && String(party['role']).toLowerCase() === this.roles.customer.toLowerCase());
+            const buyers = partiesInRole(parties, this.roles.customer);
             if (buyers.length > 0 && !buyers.some((buyer) => buyer['id'] === partyId)) {
                 throw new ForbiddenError('The buyer specified in the product offering is not the user making the request');
             }
@@ -241,8 +241,7 @@ export class Orders {
     }
 
     private sellerIds(parties: unknown): string[] {
-        const seller = this.roles.seller.toLowerCase();
-        return (Array.isArray(parties) ? parties : []).flatMap((party) => (isRecord(party) && typeof party['id'] === 'string' && String(party['role']).toLowerCase() === seller ? [party['id']] : []));
+        return partyIdsInRole(parties, this.roles.seller);
     }
 
     private async billingAccountOf(req: Request, sent: unknown, partyId: string): Promise<Json> {

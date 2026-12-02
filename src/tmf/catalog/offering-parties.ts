@@ -4,7 +4,7 @@ import { DomainError } from '../../common/domain-error';
 import { AppConfigService } from '../../config/app-config.service';
 import { OperatorService } from '../../operator/operator.service';
 import { NormalizedParties } from '../normalized-parties';
-import { isRecord } from '../related-party';
+import { isRecord, partiesInRole } from '../related-party';
 import { requireUser } from '../../auth/access/current-user';
 
 type Json = Record<string, unknown>;
@@ -40,7 +40,7 @@ export class OfferingParties {
             this.assertShape(sent);
             const parties = sent as Json[];
             if (parties.length > 0) {
-                const buyer = parties.find((party) => String(party['role']).toLowerCase() === roles.customer.toLowerCase());
+                const buyer = partiesInRole(parties, roles.customer)[0];
                 if (buyer !== undefined) {
                     const id = buyer['id'] as string;
                     result.push(await this.parties.of(req, user, { id, href: typeof buyer['href'] === 'string' ? buyer['href'] : id, role: buyer['role'] as string }));

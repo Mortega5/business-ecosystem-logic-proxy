@@ -3,7 +3,7 @@ import type { Request } from 'express';
 import { BadGatewayError, DomainError, ForbiddenError } from '../../common/domain-error';
 import { AppConfigService } from '../../config/app-config.service';
 import { UpstreamClient, UpstreamError, type UpstreamResponse } from '../../http-client/upstream-client';
-import { callerParty, isRecord } from '../related-party';
+import { callerParty, isRecord, partyIdsInRole } from '../related-party';
 import { type OrderSimulation } from '../schemas/order-simulation';
 import { TmfProxy } from '../tmf-proxy';
 
@@ -86,7 +86,6 @@ export class OrderSimulator {
     /** The sellers of every offering of the order, once each; an offering that cannot be read refuses the order. */
     private async sellersOf(req: Request, offeringIds: string[]): Promise<string[]> {
         const sellers = new Set<string>();
-        const seller = this.config.auth.roles.seller.toLowerCase();
         for (const offeringId of new Set(offeringIds)) {
             const offering = await this.read(req, 'tmforum.catalog', `/productOffering/${encodeURIComponent(offeringId)}`);
             const specId = isRecord(offering) && isRecord(offering['productSpecification']) ? offering['productSpecification']['id'] : undefined;
@@ -95,10 +94,8 @@ export class OrderSimulator {
                 this.logger.warn({ offeringId }, 'The seller of an offering of the order could not be read');
                 throw new DomainError('Error retrieving parties', 400);
             }
-            for (const party of asList(spec['relatedParty'])) {
-                if (isRecord(party) && typeof party['id'] === 'string' && typeof party['role'] === 'string' && party['role'].toLowerCase() === seller) {
-                    sellers.add(party['id']);
-                }
+            for (const id of partyIdsInRole(spec['relatedParty'], this.config.auth.roles.seller)) {
+                sellers.add(id);
             }
         }
         return [...sellers];

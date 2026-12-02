@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { AppConfigService } from '../../config/app-config.service';
 import { FeatureFlagService } from '../../features/feature-flag.service';
-import { isRecord } from '../related-party';
+import { isRecord, partiesInRole } from '../related-party';
 import { isResourceId } from '../resource-id.pipe';
 import { parseJson } from '../specification/specifications';
 import { TmfProxy } from '../tmf-proxy';
@@ -114,11 +114,9 @@ export class LaunchRequirements {
     }
 
     private organizationSeller(offering: Json): string | undefined {
-        const seller = this.config.auth.roles.seller.toLowerCase();
-        const parties = Array.isArray(offering['relatedParty']) ? offering['relatedParty'] : [];
-        const found = parties.find(
-            (party) => isRecord(party) && typeof party['id'] === 'string' && lower(party['role']) === seller && (lower(party['@referredType']) === 'organization' || party['id'].toLowerCase().includes('organization'))
-        ) as Json | undefined;
+        const found = partiesInRole(offering['relatedParty'], this.config.auth.roles.seller).find(
+            (party) => typeof party['id'] === 'string' && (lower(party['@referredType']) === 'organization' || party['id'].toLowerCase().includes('organization'))
+        );
         return found === undefined ? undefined : (found['id'] as string);
     }
 
