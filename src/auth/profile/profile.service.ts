@@ -5,6 +5,7 @@ import { BadGatewayError, DomainError, UnauthorizedError } from '../../common/do
 import { AuthStore } from '../store/auth-store';
 import type { IdentityProvider, IdentityTokens } from '../providers/identity-provider';
 import { IdentityProviderRegistry, LOCAL_IDP } from '../providers/identity-provider-registry';
+import { IdpError } from '../providers/idp-http';
 import { PartyRegistry } from './party-registry';
 import { metric } from '../../metrics/metric-events';
 import { SingleFlight } from './single-flight';
@@ -12,6 +13,14 @@ import { isUserProfile, type IdentityClaims, type UserProfile } from './user-pro
 
 const profileKey = (accessToken: string): string => `profile:${accessToken}`;
 const nowS = (): number => Math.floor(Date.now() / 1000);
+
+// A provider that does not answer, errs or says something unreadable has not refused the token, so the user is not logged out for it
+const isUnreachable = (err: unknown): boolean => {
+    if (err instanceof IdpError) {
+        return err.status === undefined || err.status >= 500;
+    }
+    return err instanceof TypeError || (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError'));
+};
 
 /**
  * Who a token belongs to. A token the proxy has seen is answered from the store, refreshed when it is about to end; one it has not
@@ -91,6 +100,10 @@ export class ProfileService {
             try {
                 tokens = await provider.refresh(profile.refreshToken);
             } catch (err) {
+                if (isUnreachable(err)) {
+                    this.logger.warn({ err, userId: profile.id, idp: profile.idp }, 'The identity provider could not be asked to refresh a token');
+                    throw new BadGatewayError('The identity provider is not available');
+                }
                 this.logger.warn({ err, userId: profile.id, idp: profile.idp }, 'A token could not be refreshed');
                 throw new UnauthorizedError('It has not been possible to obtain your user info');
             }
@@ -106,6 +119,10 @@ export class ProfileService {
         try {
             return await provider.claimsOf(accessToken);
         } catch (err) {
+            if (isUnreachable(err)) {
+                this.logger.warn({ err, idp: provider.id }, 'The identity provider could not be asked about a token');
+                throw new BadGatewayError('The identity provider is not available');
+            }
             this.logger.info({ err, idp: provider.id }, 'A token was not accepted by its identity provider');
             throw new UnauthorizedError('It has not been possible to obtain your user info');
         }
