@@ -5,7 +5,12 @@ import { DomainError } from '../common/domain-error';
 import { parseSize } from '../common/size';
 import { AppConfigService } from '../config/app-config.service';
 import type { UpstreamName } from '../config/upstream-names';
-import { forwardableHeaders, UpstreamClient, UpstreamError, type UpstreamResponse } from '../http-client/upstream-client';
+import {
+    forwardableHeaders,
+    UpstreamClient,
+    UpstreamError,
+    type UpstreamResponse
+} from '../http-client/upstream-client';
 import { buildUpstreamHeaders, type UpstreamUser } from './upstream-headers';
 
 export interface ProxyTarget {
@@ -26,6 +31,8 @@ export interface ProxyTarget {
     headers?: Record<string, string>;
     /** Headers of the answer that the route sets itself, whatever the upstream said. */
     responseHeaders?: Record<string, string>;
+    /** The answer is a file, which is sent on byte for byte. */
+    binary?: boolean;
 }
 
 // What an upstream must not decide for the proxy's own origin: cookies, cross-origin policy, what software it runs
@@ -51,6 +58,7 @@ export class TmfProxy {
                 upstream: target.upstream,
                 path: target.path,
                 method: target.method ?? req.method,
+                ...(target.binary === true ? { binary: true } : {}),
                 ...(target.body === undefined ? {} : { body: target.body }),
                 ...(target.upload === true ? { body: this.upload(req) } : {}),
                 ...(search === undefined ? {} : { search }),
@@ -112,7 +120,7 @@ export class TmfProxy {
             res.setHeader('content-type', 'application/octet-stream');
         }
         res.setHeader('x-content-type-options', 'nosniff');
-        res.send(Buffer.from(response.body));
+        res.send(Buffer.from(response.raw ?? response.body));
     }
 
     async forward(req: Request, res: Response, target: ProxyTarget): Promise<void> {

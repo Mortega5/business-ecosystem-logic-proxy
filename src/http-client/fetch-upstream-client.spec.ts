@@ -80,6 +80,30 @@ describe('FetchUpstreamClient.send', () => {
         expect(response.headers.get('content-type')).toBe('application/json');
     });
 
+    it('gives back the bytes of a file untouched when the request is binary', async () => {
+        const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0xfe, 0x00, 0x80]);
+        handler = (_req, res) => {
+            res.writeHead(200, { 'content-type': 'image/png' });
+            res.end(bytes);
+        };
+
+        const response = await clientFor(`http://127.0.0.1:${port}`).send({
+            upstream: 'charging',
+            path: '/logo.png',
+            binary: true
+        });
+
+        expect(Buffer.from(response.raw ?? [])).toEqual(bytes);
+        expect(response.body).toBe('');
+    });
+
+    it('reads the answer as text, with no bytes kept, when the request is not binary', async () => {
+        const response = await clientFor(`http://127.0.0.1:${port}`).send({ upstream: 'charging', path: '/x' });
+
+        expect(response.body).toBe('{"ok":true}');
+        expect(response.raw).toBeUndefined();
+    });
+
     it('sends an empty path to the address as it was configured, with no slash added', async () => {
         const client = clientFor(`http://127.0.0.1:${port}/preview`);
 
@@ -192,7 +216,11 @@ describe('FetchUpstreamClient.send', () => {
 
 describe('FetchUpstreamClient logging', () => {
     it('logs completed calls at debug with upstream, status and duration and masks sensitive parameters', async () => {
-        await clientFor(`http://127.0.0.1:${port}`).send({ upstream: 'charging', path: '/x', query: { code: 'secret' } });
+        await clientFor(`http://127.0.0.1:${port}`).send({
+            upstream: 'charging',
+            path: '/x',
+            query: { code: 'secret' }
+        });
 
         expect(logger.debug).toHaveBeenCalledTimes(1);
         expect(logger.info).not.toHaveBeenCalled();
@@ -240,9 +268,11 @@ describe('FetchUpstreamClient error detail', () => {
 
 describe('UpstreamClient.json', () => {
     it('parses the body of a successful response', async () => {
-        await expect(clientFor(`http://127.0.0.1:${port}`).json({ upstream: 'charging', path: '/x' })).resolves.toEqual({
-            ok: true
-        });
+        await expect(clientFor(`http://127.0.0.1:${port}`).json({ upstream: 'charging', path: '/x' })).resolves.toEqual(
+            {
+                ok: true
+            }
+        );
     });
 
     it('rejects non-2xx responses keeping status and body', async () => {
@@ -258,7 +288,9 @@ describe('UpstreamClient.json', () => {
     it('returns undefined for an empty body', async () => {
         handler = (_req, res) => reply(res, 204, '');
 
-        await expect(clientFor(`http://127.0.0.1:${port}`).json({ upstream: 'charging', path: '/x' })).resolves.toBeUndefined();
+        await expect(
+            clientFor(`http://127.0.0.1:${port}`).json({ upstream: 'charging', path: '/x' })
+        ).resolves.toBeUndefined();
     });
 });
 

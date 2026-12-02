@@ -61,7 +61,7 @@ export class ChargingController {
     @Get('media/assets/:orgId/:img')
     media(@Param('orgId') orgId: string, @Param('img') img: string, @Req() req: Request, @Res() res: Response): Promise<void> {
         const path = assertSafePath(`/charging/media/assets/${encodeURIComponent(orgId)}/${encodeURIComponent(img)}`);
-        return this.proxy.forward(req, res, { upstream: 'charging', path, search: '', responseHeaders: { 'cache-control': 'private' } });
+        return this.proxy.forward(req, res, { upstream: 'charging', path, search: '', binary: true, responseHeaders: { 'cache-control': 'private' } });
     }
 
     @All(['', '{*path}'])
