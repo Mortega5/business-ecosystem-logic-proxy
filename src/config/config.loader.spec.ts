@@ -125,6 +125,41 @@ describe('loadStaticConfig', () => {
         expect(config.http.trustedProxies).toEqual(['loopback']);
     });
 
+    describe('the provider vc of v11', () => {
+        const vc = {
+            BAE_LP_SIOP_ENABLED: 'true',
+            BAE_LP_SIOP_CLIENT_ID: 'did:web:proxy.example.org',
+            BAE_LP_SIOP_PRIVATE_KEY: '0x'.padEnd(66, 'a'),
+            BAE_LP_SIOP_CALLBACK_PATH: 'https://proxy.example.org/auth/vc/callback',
+            BAE_LP_SIOP_VERIFIER_HOST: 'https://verifier.example.org'
+        };
+
+        it('is accepted next to the login with verifiable credentials, which is the one that is used', () => {
+            const config = loadStaticConfig({
+                defaultsPath: DEFAULTS_PATH,
+                env: { ...vc, BAE_LP_OAUTH2_PROVIDER: 'vc' }
+            });
+
+            expect(config.auth.vc.enabled).toBe(true);
+            expect(config.auth.idp.provider).toBe('fiware');
+        });
+
+        it('is refused when the login with verifiable credentials is off, saying how to turn it on', () => {
+            expect(() =>
+                loadStaticConfig({ defaultsPath: DEFAULTS_PATH, env: { BAE_LP_OAUTH2_PROVIDER: 'vc' } })
+            ).toThrow(/auth\.vc\.enabled/);
+        });
+
+        it('still asks for what the login needs', () => {
+            expect(() =>
+                loadStaticConfig({
+                    defaultsPath: DEFAULTS_PATH,
+                    env: { BAE_LP_SIOP_ENABLED: 'true', BAE_LP_OAUTH2_PROVIDER: 'vc' }
+                })
+            ).toThrow(/verifierHost/);
+        });
+    });
+
     describe('legacy variables', () => {
         it('apply over the defaults and report each variable they used', () => {
             const used: string[] = [];
