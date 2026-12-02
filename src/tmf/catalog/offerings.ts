@@ -21,6 +21,7 @@ import { LaunchRequirements } from './launch-requirements';
 
 const shown = (value: unknown): string => (typeof value === 'string' ? value : (JSON.stringify(value) ?? ''));
 import { OfferingParties } from './offering-parties';
+import { hasRole } from '../../auth/access/roles';
 
 type Json = Record<string, unknown>;
 
@@ -353,8 +354,7 @@ export class Offerings {
     // ---- What an offering has to be
 
     private isSeller(req: Request): boolean {
-        const seller = this.roles.seller.toLowerCase();
-        return ((req as Request & { user?: UpstreamUser }).user?.roles ?? []).some((role) => role.name.toLowerCase() === seller);
+        return hasRole((req as Request & { user?: UpstreamUser }).user?.roles, this.roles.seller);
     }
 
     private async readOne(req: Request, id: string): Promise<Json> {

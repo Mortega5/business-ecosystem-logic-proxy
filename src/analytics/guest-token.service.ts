@@ -5,6 +5,7 @@ import type { UpstreamUser } from '../tmf/upstream-headers';
 import { guestTokenPath, supersetUrl } from './analytics-config';
 import { AnalyticsSettings } from './analytics-settings';
 import { outboundFetch } from '../http-client/outbound-fetch';
+import { hasRole } from '../auth/access/roles';
 
 export const TABS = ['businessInsights', 'usageMonitor'] as const;
 export type Tab = (typeof TABS)[number];
@@ -31,8 +32,7 @@ export class GuestTokens {
             throw new ForbiddenError('Analytics is disabled');
         }
         const { admin, orgAdmin } = this.config.auth.roles;
-        const has = (role: string): boolean =>
-            (user.roles ?? []).some((candidate) => candidate.name.toLowerCase() === role.toLowerCase());
+        const has = (role: string): boolean => hasRole(user.roles, role);
         if (tab === 'usageMonitor' && !has(admin)) {
             throw new ForbiddenError('You are not authorized to access Usage Monitor');
         }

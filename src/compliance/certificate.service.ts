@@ -10,6 +10,7 @@ import { isRecord } from '../tmf/related-party';
 import { parseJson } from '../tmf/specification/specifications';
 import { TmfProxy } from '../tmf/tmf-proxy';
 import type { UpstreamUser } from '../tmf/upstream-headers';
+import { hasRole } from '../auth/access/roles';
 
 const CREDENTIAL = 'compliance:vc';
 // A credential is a signed token with a certificate chain: a few kilobytes
@@ -18,9 +19,6 @@ const MAX_CREDENTIAL_CHARS = 64 * 1024;
 const body = z.looseObject({ vc: z.string().min(1).max(MAX_CREDENTIAL_CHARS) });
 
 type Caller = UpstreamUser & { roles?: { name: string }[], organizations?: UserProfile['organizations'] };
-
-const hasRole = (roles: { name: string }[] | undefined, role: string): boolean =>
-    (roles ?? []).some((candidate) => candidate.name.toLowerCase() === role.toLowerCase());
 
 /**
  * The compliance credential of a product, which a certifier puts in it as the characteristic `Compliance:VC`. A seller cannot write it

@@ -1,5 +1,6 @@
 import { IdpError } from './idp-http';
 import type { IdentityClaims, ProfileOrganization, ProfileRole } from '../profile/user-profile';
+import { sameRole } from '../access/roles';
 
 type Json = Record<string, unknown>;
 
@@ -112,8 +113,7 @@ const operatorRoles = (policy: CredentialPolicy, candidates: (string | undefined
         ? [role(policy.roles.admin)]
         : [];
 
-const isAdminName = (name: string, policy: CredentialPolicy): boolean =>
-    name.toLowerCase() === policy.roles.admin.toLowerCase();
+const isAdminName = (name: string, policy: CredentialPolicy): boolean => sameRole(name, policy.roles.admin);
 
 const withoutAdmin = (names: string[], policy: CredentialPolicy): string[] =>
     names.filter((name) => !isAdminName(name, policy));
@@ -134,7 +134,7 @@ const defaultSubject = (subject: Json, issuer: string, policy: CredentialPolicy)
     if (policy.rolesFromCredential) {
         named = [...new Set(groups.filter((group) => isRecord(group) && group['target'] === issuer).flatMap(namesOf))];
         const ofOrganization = [seller, orgAdmin].filter((platform) =>
-            named.some((name) => name.toLowerCase() === platform.toLowerCase())
+            named.some((name) => sameRole(name, platform))
         );
         organizationRoles = [customer, ...ofOrganization];
     } else {

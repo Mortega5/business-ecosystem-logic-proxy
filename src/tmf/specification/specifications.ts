@@ -17,6 +17,7 @@ import {
     sameRelatedParties,
     validateNameAndDescription
 } from './specification-rules';
+import { hasRole } from '../../auth/access/roles';
 
 /** What differs between the APIs whose specifications a seller owns: where they are, what still uses them, and what v11 said. */
 export interface SpecificationApi {
@@ -136,10 +137,7 @@ export class Specifications {
     }
 
     protected isSeller(req: Request): boolean {
-        const seller = this.config.auth.roles.seller.toLowerCase();
-        return ((req as Request & { user?: UpstreamUser }).user?.roles ?? []).some(
-            (role) => role.name.toLowerCase() === seller
-        );
+        return hasRole((req as Request & { user?: UpstreamUser }).user?.roles, this.config.auth.roles.seller);
     }
 
     list(req: Request, res: Response): Promise<void> {

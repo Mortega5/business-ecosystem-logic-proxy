@@ -16,6 +16,7 @@ import { TmfProxy } from '../tmf-proxy';
 import type { UpstreamUser } from '../upstream-headers';
 import { CatalogDefaults } from './catalog-defaults';
 import { DEFAULT_CATALOG_TYPE, systemEntityViolation } from './category-rules';
+import { hasRole } from '../../auth/access/roles';
 
 // What a catalog name cannot have; it goes to the search of the portal and to the queries of the API
 const INVALID_NAME = /[<>%'"|]/;
@@ -66,8 +67,7 @@ export class Catalogs extends Specifications {
     override async list(req: Request, res: Response): Promise<void> {
         const asked = parseRequest(catalogsQuery, req.query, 'Invalid query');
         const partyId = (req as Request & { user?: UpstreamUser }).user?.partyId;
-        const admin = this.config.auth.roles.admin.toLowerCase();
-        const unrestricted = ((req as Request & { user?: UpstreamUser }).user?.roles ?? []).some((role) => role.name.toLowerCase() === admin);
+        const unrestricted = hasRole((req as Request & { user?: UpstreamUser }).user?.roles, this.config.auth.roles.admin);
         const own = unrestricted || (partyId !== undefined && asked['relatedParty.id'] === partyId);
         const statuses = asked.lifecycleStatus?.split(',').map((status) => status.toLowerCase());
         if (!own && (statuses === undefined || !statuses.every((status) => PUBLIC_STATUSES.includes(status)))) {
