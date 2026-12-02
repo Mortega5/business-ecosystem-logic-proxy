@@ -552,7 +552,12 @@ describe('request size configuration', () => {
         });
         expect(catalog.defaultCatalogId).toBe('');
         expect(catalog.defaultCatalogName).toBe('default');
-        expect(catalog.systemCategories.map((category) => category.key)).toEqual(['dataset', 'api', 'blueprint']);
+        expect(catalog.systemCategories.map((category) => category.key)).toEqual([
+            'dataset',
+            'api',
+            'blueprint',
+            'software'
+        ]);
         expect(load({ BAE_CATALOG__BOOTSTRAP__ENABLED: 'false' }).catalog.bootstrap.enabled).toBe(false);
         expect(load({ BAE_CATALOG__BOOTSTRAP__ENABLED: 'true' }).catalog.bootstrap.enabled).toBe(true);
     });

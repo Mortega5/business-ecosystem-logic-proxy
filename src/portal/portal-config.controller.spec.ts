@@ -87,7 +87,7 @@ describe('GET /config', () => {
             searchEnabled: false,
             defaultId: 'urn:ngsi-ld:catalog:default',
             systemCategories: { api: 'urn:ngsi-ld:category:api' },
-            reservedCatalogNames: ['dataset', 'api', 'blueprint'],
+            reservedCatalogNames: ['dataset', 'api', 'blueprint', 'software'],
             deploymentDefinitionSchema:
                 'https://tm-forum-model-66feba.pages.o-cei.eu/schemas/v1/deployment-definition.json',
             quotesEnabled: true,

@@ -5605,6 +5605,49 @@ paths:
           $ref: '#/components/responses/InvalidUpload'
         '504':
           $ref: '#/components/responses/UpstreamUnreachable'
+  /charging/media/assets/{orgId}/{img}:
+    get:
+      tags: [charging]
+      operationId: getAssetMedia
+      summary: The image of an asset
+      description: |
+        The images of the assets are loaded by the browser, which has no session to send, so a visitor who is not logged in may ask for
+        one; whoever is logged in is passed on to the charging backend, which says who may see each image. The bytes are sent on as the
+        backend has them, with its type, and are not for a shared cache.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: orgId
+          in: path
+          required: true
+          description: The identifier of the organisation that owns the image.
+          schema:
+            type: string
+        - name: img
+          in: path
+          required: true
+          description: The name of the file.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The image, with the type that the backend gives it (`image/png`, `image/jpeg`...).
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '403':
+          description: The backend does not let the caller see the image.
+        '404':
+          $ref: '#/components/responses/UpstreamNotFound'
+        '504':
+          $ref: '#/components/responses/UpstreamUnreachable'
   /software/resourceSpecification:
     get:
       tags: [software]

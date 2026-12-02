@@ -972,6 +972,8 @@ describe('responses against docs/openapi.yaml', () => {
         const confirm = `${base}/orderManagement/orders/confirm`;
         const config = `${base}/orderManagement/notify/config`;
         const upload = `${base}/assetManagement/assets/uploadJob`;
+        const media = '/charging/media/assets/{orgId}/{img}';
+        const mediaUrl = '/charging/media/assets/org-1/logo.png';
         const administrator = { ...json, ...AS_ADMIN };
         const withoutLogin = (cases: Case[]): Case[] => cases.filter((c) => c.status !== '401');
         return [
@@ -1010,7 +1012,19 @@ describe('responses against docs/openapi.yaml', () => {
                 upload,
                 '{"content":{"name":"../a.png","data":"QQ=="},"contentType":"image/png"}',
                 '{}'
-            )
+            ),
+            ...withoutLogin(proxied(media, mediaUrl, '', { page: { contentType: 'image/png', body: 'png' } })),
+            {
+                method: 'get',
+                path: media,
+                status: '403',
+                url: mediaUrl,
+                arrange: () =>
+                    tmforum.answer((res) => {
+                        res.writeHead(403);
+                        res.end();
+                    })
+            }
         ];
     };
 
