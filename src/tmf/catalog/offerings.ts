@@ -16,7 +16,6 @@ import { parseJson } from '../specification/specifications';
 import type { UpstreamResponse } from '../../http-client/upstream-client';
 import { MarketplaceSearch } from '../marketplace-search';
 import { TmfProxy } from '../tmf-proxy';
-import type { UpstreamUser } from '../upstream-headers';
 import { LaunchRequirements } from './launch-requirements';
 
 const shown = (value: unknown): string => (typeof value === 'string' ? value : (JSON.stringify(value) ?? ''));
@@ -116,7 +115,7 @@ export class Offerings {
     }
 
     private isBuyerOrSeller(req: Request, offering: Json): boolean {
-        const partyId = (req as Request & { user?: UpstreamUser }).user?.partyId;
+        const partyId = req.user?.partyId;
         return typeof partyId === 'string' && (isRelatedAs(offering, partyId, this.roles.customer) || isRelatedAs(offering, partyId, this.roles.seller));
     }
 
@@ -140,7 +139,7 @@ export class Offerings {
             this.proxy.reply(res, this.emptyList(), PRIVATE);
             return;
         }
-        const partyId = (req as Request & { user?: UpstreamUser }).user?.partyId;
+        const partyId = req.user?.partyId;
         const own = partyId !== undefined && asked.get('relatedParty.id') === partyId;
         const params = new URLSearchParams();
         let order: string[] | undefined;
@@ -354,7 +353,7 @@ export class Offerings {
     // ---- What an offering has to be
 
     private isSeller(req: Request): boolean {
-        return hasRole((req as Request & { user?: UpstreamUser }).user?.roles, this.roles.seller);
+        return hasRole(req.user?.roles, this.roles.seller);
     }
 
     private async readOne(req: Request, id: string): Promise<Json> {

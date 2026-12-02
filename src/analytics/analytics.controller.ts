@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { DomainError, NotFoundError } from '../common/domain-error';
 import { JsonObjectBodyPipe } from '../tmf/json-body.pipe';
 import { BodyTextInterceptor } from '../tmf/body-text.interceptor';
-import type { UpstreamUser } from '../tmf/upstream-headers';
 import { GuestTokens, TABS } from './guest-token.service';
+import { requireUser } from '../auth/access/current-user';
 
 const guestTokenForm = z.object({ tab: z.string().trim() });
 
@@ -24,7 +24,7 @@ export class AnalyticsController {
             throw new DomainError('A valid tab is required', 400);
         }
         // The route is private, so the authentication has put the user there
-        return this.tokens.create((req as Request & { user: UpstreamUser }).user, tab);
+        return this.tokens.create(requireUser(req), tab);
     }
 
     @All(['', '{*path}'])

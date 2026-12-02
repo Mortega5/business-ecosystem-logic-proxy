@@ -11,7 +11,6 @@ import { isResourceId } from '../resource-id.pipe';
 import { isValidStatusTransition, sameRelatedParties } from '../specification/specification-rules';
 import { parseJson } from '../specification/specifications';
 import { TmfProxy } from '../tmf-proxy';
-import type { UpstreamUser } from '../upstream-headers';
 import { OfferingParties } from './offering-parties';
 import { allowedByConstraint, amountsProblem, constraintRefOf, effective, isConstraint, isConstraintType, isPlainPrice, usesCompliance, valueUsesOf } from './price-rules';
 import { hasRole } from '../../auth/access/roles';
@@ -77,7 +76,7 @@ export class OfferingPrices {
 
     async create(req: Request, res: Response, text: string): Promise<void> {
         const { id: _id, href: _href, ...price } = parseObject(text);
-        if (!hasRole((req as Request & { user?: UpstreamUser }).user?.roles, this.config.auth.roles.seller)) {
+        if (!hasRole(req.user?.roles, this.config.auth.roles.seller)) {
             throw new ForbiddenError('You are not authorized to create resources');
         }
         const partyId = callerParty(req, 'You are not authorized to create resources');

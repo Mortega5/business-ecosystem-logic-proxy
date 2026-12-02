@@ -49,7 +49,7 @@ export class PartyController {
     ) {}
 
     private user(req: Request): UpstreamUser {
-        const user = (req as Request & { user?: UpstreamUser }).user;
+        const user = req.user;
         if (user === undefined) {
             throw new ForbiddenError(NOT_ALLOWED);
         }

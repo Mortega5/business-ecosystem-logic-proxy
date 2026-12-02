@@ -14,6 +14,7 @@ import { parseJson } from '../specification/specifications';
 import { TmfProxy } from '../tmf-proxy';
 import type { UpstreamUser } from '../upstream-headers';
 import { itemsWithStates, notesWith, orderState, sortedByDate } from './order-rules';
+import { requireUser } from '../../auth/access/current-user';
 
 type Json = Record<string, unknown>;
 
@@ -117,7 +118,7 @@ export class Orders {
     // ---- Create
 
     async create(req: Request, res: Response, text: string): Promise<void> {
-        const user = (req as Request & { user: UpstreamUser }).user;
+        const user = requireUser(req);
         const partyId = callerParty(req, 'You are not authorized to order products');
         const body = JSON.parse(text) as Json;
         const parties = body['relatedParty'];

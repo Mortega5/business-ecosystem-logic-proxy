@@ -5,7 +5,7 @@ import { AppConfigService } from '../../config/app-config.service';
 import { OperatorService } from '../../operator/operator.service';
 import { NormalizedParties } from '../normalized-parties';
 import { isRecord } from '../related-party';
-import type { UpstreamUser } from '../upstream-headers';
+import { requireUser } from '../../auth/access/current-user';
 
 type Json = Record<string, unknown>;
 
@@ -34,7 +34,7 @@ export class OfferingParties {
 
     async of(req: Request, sent: unknown, partyId: string): Promise<Json[]> {
         const { roles } = this.config.auth;
-        const user = (req as Request & { user: UpstreamUser }).user;
+        const user = requireUser(req);
         const result: Json[] = [];
         if (sent !== undefined && sent !== null) {
             this.assertShape(sent);

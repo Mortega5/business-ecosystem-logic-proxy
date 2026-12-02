@@ -4,8 +4,8 @@ import { NotFoundError } from '../common/domain-error';
 import { BodyTextInterceptor } from '../tmf/body-text.interceptor';
 import { JsonObjectBodyPipe } from '../tmf/json-body.pipe';
 import { ResourceIdPipe } from '../tmf/resource-id.pipe';
-import type { UpstreamUser } from '../tmf/upstream-headers';
 import { CartService } from './cart.service';
+import { requireUser } from '../auth/access/current-user';
 
 const ITEMS = '/shoppingCart/item';
 
@@ -46,4 +46,4 @@ export class CartController {
 }
 
 // The route is private, so the authentication has put the user there
-const userOf = (req: Request): string => (req as Request & { user: UpstreamUser }).user.id;
+const userOf = (req: Request): string => requireUser(req).id;

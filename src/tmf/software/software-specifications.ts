@@ -9,7 +9,6 @@ import { SellerParties } from '../seller-parties';
 import { TmfProxy } from '../tmf-proxy';
 import { isRecord } from '../related-party';
 import { parseJson, Specifications, type SpecificationApi, type Undo } from '../specification/specifications';
-import type { UpstreamUser } from '../upstream-headers';
 import { DeploymentSchemas } from './deployment-schemas';
 import {
     reconcileSupportCharacteristics,
@@ -18,6 +17,7 @@ import {
     SUPPORT_SPECIFICATION_TYPE,
     validateDeploymentDefinition
 } from './software-rules';
+import { requireUser } from '../../auth/access/current-user';
 
 const AVAILABLE = { resourceStatus: 'available', usageState: 'active' };
 const SUSPENDED = { resourceStatus: 'suspended', usageState: 'idle' };
@@ -66,7 +66,7 @@ export class SoftwareSpecifications extends Specifications {
         const [seller] = specification['relatedParty'] as Record<string, unknown>[];
         const [owner] = this.sellers.of(
             seller as Record<string, unknown>,
-            (req as Request & { user: UpstreamUser }).user
+            requireUser(req)
         );
         const supportPackage = (supportSpecificationId: string): Record<string, unknown> => ({
             name: `Software Support Package for ${String(specification['name'])}`,

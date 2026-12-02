@@ -9,6 +9,7 @@ import { OWNER_LABEL, ownerOf } from './file-guards';
 import { FileServiceClient, type StoredFile } from './file-service.client';
 import { discardFile, readUpload } from './upload';
 import { hasRole } from '../auth/access/roles';
+import { requireUser } from '../auth/access/current-user';
 
 const VISIBILITIES = ['private', 'public'];
 // A file id is what the file service makes: letters, digits and a few signs. Anything else is a file that cannot exist
@@ -153,7 +154,7 @@ export class FileController {
         if (!this.config.fileService.enabled) {
             throw new NotFoundError('Files are not enabled in this marketplace');
         }
-        const user = (req as Request & { user: UpstreamUser }).user;
+        const user = requireUser(req);
         if (!hasRole(user.roles, this.config.auth.roles.seller)) {
             throw new ForbiddenError('You need the seller role to manage files');
         }

@@ -5,11 +5,10 @@ import type { Request } from 'express';
 import { z } from 'zod';
 import { BadGatewayError, DomainError, ForbiddenError, NotFoundError } from '../common/domain-error';
 import { AppConfigService } from '../config/app-config.service';
-import type { UserProfile } from '../auth/profile/user-profile';
+import type { AuthenticatedUser } from '../auth/request-authenticator';
 import { isRecord } from '../tmf/related-party';
 import { parseJson } from '../tmf/specification/specifications';
 import { TmfProxy } from '../tmf/tmf-proxy';
-import type { UpstreamUser } from '../tmf/upstream-headers';
 import { hasRole } from '../auth/access/roles';
 
 const CREDENTIAL = 'compliance:vc';
@@ -17,8 +16,6 @@ const CREDENTIAL = 'compliance:vc';
 const MAX_CREDENTIAL_CHARS = 64 * 1024;
 
 const body = z.looseObject({ vc: z.string().min(1).max(MAX_CREDENTIAL_CHARS) });
-
-type Caller = UpstreamUser & { roles?: { name: string }[], organizations?: UserProfile['organizations'] };
 
 /**
  * The compliance credential of a product, which a certifier puts in it as the characteristic `Compliance:VC`. A seller cannot write it
@@ -35,7 +32,7 @@ export class CertificateService {
     ) {}
 
     async upload(req: Request, specId: string, rawBody: string): Promise<void> {
-        const user = (req as Request & { user?: Caller }).user;
+        const user = req.user;
         if (!this.mayCertify(user)) {
             throw new ForbiddenError('You are not authorized to upload certificates');
         }
@@ -98,7 +95,7 @@ export class CertificateService {
     }
 
     /** An administrator, whoever has the role of certifier, and whoever is a member of an organisation that has it. */
-    private mayCertify(user: Caller | undefined): boolean {
+    private mayCertify(user: AuthenticatedUser | undefined): boolean {
         if (user === undefined) {
             return false;
         }
@@ -106,7 +103,7 @@ export class CertificateService {
         return (
             hasRole(user.roles, this.config.auth.roles.admin) ||
             hasRole(user.roles, certifier) ||
-            (user.organizations ?? []).some((organization) => hasRole(organization.roles, certifier))
+            ('organizations' in user ? user.organizations : []).some((organization) => hasRole(organization.roles, certifier))
         );
     }
 }

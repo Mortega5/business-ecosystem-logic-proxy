@@ -9,7 +9,6 @@ import { OwnedResources } from '../owned-resources';
 import { callerParty, isOwnedOnlyBy, isRecord, isRelatedAs } from '../related-party';
 import { SellerParties } from '../seller-parties';
 import { TmfProxy, type ProxyTarget } from '../tmf-proxy';
-import type { UpstreamUser } from '../upstream-headers';
 import {
     isInUse,
     isRetired,
@@ -18,6 +17,7 @@ import {
     validateNameAndDescription
 } from './specification-rules';
 import { hasRole } from '../../auth/access/roles';
+import { requireUser } from '../../auth/access/current-user';
 
 /** What differs between the APIs whose specifications a seller owns: where they are, what still uses them, and what v11 said. */
 export interface SpecificationApi {
@@ -137,7 +137,7 @@ export class Specifications {
     }
 
     protected isSeller(req: Request): boolean {
-        return hasRole((req as Request & { user?: UpstreamUser }).user?.roles, this.config.auth.roles.seller);
+        return hasRole(req.user?.roles, this.config.auth.roles.seller);
     }
 
     list(req: Request, res: Response): Promise<void> {
@@ -169,7 +169,7 @@ export class Specifications {
         const [seller] = specification['relatedParty'] as Record<string, unknown>[];
         specification['relatedParty'] = this.sellers.of(
             seller as Record<string, unknown>,
-            (req as Request & { user: UpstreamUser }).user
+            requireUser(req)
         );
         const response = await this.sendOrUndo(
             req,
@@ -285,7 +285,7 @@ export class Specifications {
     /** Who may read a specification: everybody, only its owner, or nobody who asks. */
     protected visibility(req: Request, specification: Record<string, unknown>): 'everybody' | 'owner' | 'nobody' {
         const status = specification['lifecycleStatus'];
-        const partyId = (req as Request & { user?: UpstreamUser }).user?.partyId;
+        const partyId = req.user?.partyId;
         if (
             this.api.privateReads !== true &&
             typeof status === 'string' &&

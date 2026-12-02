@@ -2,7 +2,6 @@ import { Injectable, type CanActivate, type ExecutionContext } from '@nestjs/com
 import type { Request } from 'express';
 import { ForbiddenError } from '../common/domain-error';
 import { AppConfigService } from '../config/app-config.service';
-import type { UpstreamUser } from './upstream-headers';
 import { hasRole } from '../auth/access/roles';
 
 /** Only an administrator. It is a guard, so it answers before the body of the request is read. */
@@ -11,7 +10,7 @@ export class AdministratorGuard implements CanActivate {
     constructor(private readonly config: AppConfigService) {}
 
     canActivate(context: ExecutionContext): boolean {
-        const req = context.switchToHttp().getRequest<Request & { user?: UpstreamUser }>();
+        const req = context.switchToHttp().getRequest<Request>();
         if (hasRole(req.user?.roles, this.config.auth.roles.admin)) {
             return true;
         }

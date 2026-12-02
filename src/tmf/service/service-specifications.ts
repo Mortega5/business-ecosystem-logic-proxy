@@ -62,4 +62,4 @@ export class ServiceSpecifications extends Specifications {
     }
 }
 
-const partyOf = (req: Request): string | undefined => (req as Request & { user?: { partyId?: string } }).user?.partyId;
+const partyOf = (req: Request): string | undefined => req.user?.partyId;

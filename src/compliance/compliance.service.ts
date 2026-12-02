@@ -7,7 +7,6 @@ import { isResourceId } from '../tmf/resource-id.pipe';
 import { callerParty, isRecord, isRelatedAs } from '../tmf/related-party';
 import { parseJson } from '../tmf/specification/specifications';
 import { TmfProxy } from '../tmf/tmf-proxy';
-import type { UpstreamUser } from '../tmf/upstream-headers';
 import { complianceFileAddresses, organizationFields } from './compliance-form';
 import { fetchPublicFile, PublicFileError, type PublicFile } from './public-file';
 import { outboundFetch } from '../http-client/outbound-fetch';
@@ -139,7 +138,7 @@ export class ComplianceService {
 
     private async send(req: Request, form: FormData, specId: string): Promise<CertificateRequestResult> {
         const { serverUrl, timeoutMs } = this.config.compliance;
-        const token = (req as Request & { user?: UpstreamUser }).user?.accessToken;
+        const token = req.user?.accessToken;
         let response: Response;
         try {
             response = await outboundFetch('compliance', `${serverUrl.replace(/\/+$/, '')}${CERTIFICATE_PATH}`, {

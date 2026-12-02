@@ -5,10 +5,10 @@ import { NotFoundError } from '../common/domain-error';
 import type { Page } from '../persistence/page';
 import { JsonObjectBodyPipe } from '../tmf/json-body.pipe';
 import { parseRequest } from '../tmf/schemas/parse';
-import type { UpstreamUser } from '../tmf/upstream-headers';
+import { requireUser } from '../auth/access/current-user';
 
 /** The owner of what a request makes or reads: who it acts as. The route is private, so the authentication has put the user there. */
-export const ownerOf = (req: Request): string => (req as Request & { user: UpstreamUser }).user.id;
+export const ownerOf = (req: Request): string => requireUser(req).id;
 
 /** What the controller asks of the service of its kind. */
 export interface TemplateOperations<Form, ListQuery, View> {

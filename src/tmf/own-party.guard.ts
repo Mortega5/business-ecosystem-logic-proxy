@@ -3,7 +3,6 @@ import type { Request } from 'express';
 import { DomainError, ForbiddenError } from '../common/domain-error';
 import { AppConfigService } from '../config/app-config.service';
 import { isResourceId } from './resource-id.pipe';
-import type { UpstreamUser } from './upstream-headers';
 import { hasRole } from '../auth/access/roles';
 
 /**
@@ -16,13 +15,13 @@ export class OwnPartyGuard implements CanActivate {
     constructor(private readonly config: AppConfigService) {}
 
     canActivate(context: ExecutionContext): boolean {
-        const req = context.switchToHttp().getRequest<Request & { user?: UpstreamUser }>();
+        const req = context.switchToHttp().getRequest<Request>();
         const id = req.params['userId'] ?? req.params['organizationId'];
         if (typeof id !== 'string' || !isResourceId(id)) {
             throw new DomainError('Invalid id', 400);
         }
         const user = req.user;
-        if (user !== undefined && (hasRole(user.roles, this.config.auth.roles.admin) || id === user.partyId || id === user.userPartyId)) {
+        if (user !== undefined && (hasRole(user.roles, this.config.auth.roles.admin) || id === user.partyId || ('userPartyId' in user && id === user.userPartyId))) {
             return true;
         }
         throw new ForbiddenError('You are not allowed to access the resources of another party');

@@ -1,12 +1,11 @@
 import type { Request } from 'express';
 import { ForbiddenError } from '../common/domain-error';
-import type { UpstreamUser } from './upstream-headers';
 
 export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** The party of the caller: the individual's or, when acting for an organisation, the organisation's. */
 export const callerParty = (req: Request, refusal: string): string => {
-    const partyId = (req as Request & { user?: UpstreamUser }).user?.partyId;
+    const partyId = req.user?.partyId;
     if (typeof partyId !== 'string' || partyId === '') {
         throw new ForbiddenError(refusal);
     }

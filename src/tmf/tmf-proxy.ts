@@ -11,7 +11,7 @@ import {
     UpstreamError,
     type UpstreamResponse
 } from '../http-client/upstream-client';
-import { buildUpstreamHeaders, type UpstreamUser } from './upstream-headers';
+import { buildUpstreamHeaders } from './upstream-headers';
 
 export interface ProxyTarget {
     upstream: UpstreamName;
@@ -65,7 +65,7 @@ export class TmfProxy {
                 headers: {
                     ...buildUpstreamHeaders({
                         client: req.headers,
-                        user: (req as Request & { user?: UpstreamUser }).user,
+                        user: req.user,
                         forwardedFor: req.ip,
                         policy: this.config.auth
                     }),
