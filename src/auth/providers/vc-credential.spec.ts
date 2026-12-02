@@ -234,6 +234,49 @@ describe('claimsFromCredential: the credential of the issuer of FIWARE', () => {
         expect(organizationRoles([{ names: ['reader', 'admin', 'certifier'], target: issuer }])).toEqual(['customer']);
     });
 
+    describe('the administrator role', () => {
+        const named = (names: string[], target: string = issuer) => ({
+            email: 'bob@example.org',
+            roles: [{ names, target }]
+        });
+        const rolesOf = (subject: object, claimsPolicy: CredentialPolicy) =>
+            claimsFromCredential(fiware(subject), claimsPolicy).roles.map((role) => role.name);
+        const operator = { ...policy, operators: [issuer] };
+        const legacy = { ...policy, rolesFromCredential: false };
+        const legacyOperator = { ...legacy, operators: [issuer] };
+
+        it('is not given by what the credential says', () => {
+            expect(rolesOf(named(['ADMIN', 'seller']), policy)).toEqual(['seller']);
+            expect(rolesOf(named(['ADMIN', 'seller']), legacy)).toEqual(['seller']);
+        });
+
+        it('is not given to who is not of an operator, whatever the credential says', () => {
+            const another = { operators: ['did:web:another.example.org'] };
+            expect(rolesOf(named(['admin']), { ...policy, ...another })).toEqual([]);
+            expect(rolesOf(named(['admin']), { ...legacy, ...another })).toEqual([]);
+        });
+
+        it('is given to the user of an operator, without the credential naming it, when the roles do not come from it', () => {
+            expect(rolesOf({ email: 'bob@example.org' }, legacyOperator)).toEqual(['admin']);
+            expect(rolesOf(named(['seller']), legacyOperator)).toEqual(['seller', 'admin']);
+        });
+
+        it('is given to the user of an operator only when the credential names it for the organisation, when the roles come from it', () => {
+            expect(rolesOf(named(['seller', 'admin']), operator)).toEqual(['seller', 'admin']);
+            expect(rolesOf(named(['admin', 'ADMIN']), operator)).toEqual(['admin']);
+            expect(rolesOf(named(['seller']), operator)).toEqual(['seller']);
+            expect(rolesOf({ email: 'bob@example.org' }, operator)).toEqual([]);
+            expect(rolesOf(named(['admin'], 'did:web:another.example.org'), operator)).toEqual([]);
+        });
+
+        it('is never a role of the organisation', () => {
+            for (const claimsPolicy of [operator, legacyOperator]) {
+                const claims = claimsFromCredential(fiware(named(['admin', 'seller'])), claimsPolicy);
+                expect(claims.organizations[0]?.roles.map((role) => role.name)).not.toContain('admin');
+            }
+        });
+    });
+
     it('ignores the roles that are not for the organisation', () => {
         expect(organizationRoles([{ names: ['seller', 'manager'], target: 'did:web:another.example.org' }])).toEqual([
             'customer'

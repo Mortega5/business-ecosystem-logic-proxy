@@ -106,34 +106,51 @@ const namesOf = (group: unknown): string[] =>
         ? group['names'].filter((name): name is string => typeof name === 'string')
         : [];
 
+/** The administrator role, which a credential does not give by what it says but because the issuer or the organisation is an operator. */
+const operatorRoles = (policy: CredentialPolicy, candidates: (string | undefined)[]): ProfileRole[] =>
+    candidates.some((candidate) => candidate !== undefined && policy.operators.includes(candidate))
+        ? [role(policy.roles.admin)]
+        : [];
+
+const isAdminName = (name: string, policy: CredentialPolicy): boolean =>
+    name.toLowerCase() === policy.roles.admin.toLowerCase();
+
+const withoutAdmin = (names: string[], policy: CredentialPolicy): string[] =>
+    names.filter((name) => !isAdminName(name, policy));
+
 /**
  * The credential of the issuer of FIWARE: the person, in an organisation that is the issuer. With `rolesFromCredential` only the roles
  * that are for the organisation (the target is the issuer) count, and the organisation is always a customer and is a seller or an
  * administrator only when they say so. Without it, as in v11, the person has the roles of the first group and the organisation has all
- * of them.
+ * of them. Whatever the credential says, the platform administrator role is not one of the person's roles: it is given to the person
+ * of an operator, and with `rolesFromCredential` only when the credential names it too.
  */
 const defaultSubject = (subject: Json, issuer: string, policy: CredentialPolicy): Subject => {
     const email = text(subject['email']);
     const groups = Array.isArray(subject['roles']) ? (subject['roles'] as unknown[]) : [];
     const { customer, seller, orgAdmin } = policy.roles;
-    let roleNames: string[];
+    let named: string[];
     let organizationRoles: string[];
     if (policy.rolesFromCredential) {
-        roleNames = [...new Set(groups.filter((group) => isRecord(group) && group['target'] === issuer).flatMap(namesOf))];
+        named = [...new Set(groups.filter((group) => isRecord(group) && group['target'] === issuer).flatMap(namesOf))];
         const ofOrganization = [seller, orgAdmin].filter((platform) =>
-            roleNames.some((name) => name.toLowerCase() === platform.toLowerCase())
+            named.some((name) => name.toLowerCase() === platform.toLowerCase())
         );
         organizationRoles = [customer, ...ofOrganization];
     } else {
-        roleNames = namesOf(groups[0]);
+        named = namesOf(groups[0]);
         organizationRoles = [seller, customer, orgAdmin];
     }
+    const administrator =
+        policy.rolesFromCredential && !named.some((name) => isAdminName(name, policy))
+            ? []
+            : operatorRoles(policy, [issuer]);
     return {
         id: email ?? `${issuer}:individual`,
         email: email ?? `${issuer.replaceAll(':', '.')}@email.com`,
         familyName: text(subject['familyName']),
         firstName: text(subject['firstName']),
-        roles: roleNames.map(role),
+        roles: [...withoutAdmin(named, policy).map(role), ...administrator],
         organization: { id: issuer, name: issuer, roles: organizationRoles.map(role) }
     };
 };
@@ -155,9 +172,6 @@ const learSubject = (
     if (organizationId === undefined) {
         throw new IdpError('The credential has no organisation');
     }
-    const operator = [issuerOf(issuer), organizationId].some(
-        (candidate) => candidate !== undefined && policy.operators.includes(candidate)
-    );
     const contact = isRecord(mandatee['contact']) ? mandatee['contact'] : {};
     const serviceName = text(mandatee['serviceName']);
     const familyName = text(mandatee['last_name']) ?? text(mandatee['lastName']);
@@ -174,7 +188,7 @@ const learSubject = (
             text(mandatee['first_name']) ??
             text(mandatee['firstName']) ??
             (familyName === undefined && kind === 'machine' ? serviceName : undefined),
-        roles: operator ? [role(policy.roles.admin)] : [],
+        roles: operatorRoles(policy, [issuerOf(issuer), organizationId]),
         organization: {
             id: organizationId,
             name: text(mandator['organization']) ?? organizationId,

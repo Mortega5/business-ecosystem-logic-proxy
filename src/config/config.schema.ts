@@ -266,7 +266,8 @@ export const ConfigSchema = z
                     // Issuers trusted to certify a product; with none, no certificate is accepted
                     certIssuers: z.array(z.string().min(1)),
                     // The credential of the FIWARE issuer says the roles of the organisation: it is always a customer, and a seller or an
-                    // administrator only when a role for it (its target) says so. Off, every organisation is all three, as in v11
+                    // administrator only when a role for it (its target) says so, and the administrators of the platform (`operators`) must be named too.
+                    // Off, every organisation is all three and an operator is an administrator, as in v11
                     rolesFromCredential: booleanLike,
                     // The first browser that asks for the answer of a verifier is the only one that gets it; it needs the session cookie to
                     // reach the proxy in each poll
