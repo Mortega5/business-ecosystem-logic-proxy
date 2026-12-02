@@ -55,7 +55,8 @@ beforeAll(async () => {
     await client.connect();
     collection = client.db().collection('config');
     // The connection makes the indexes after it is up, which takes longer when the machine is busy
-    await waitFor(async () => (await collection.indexes()).some((index) => index.unique === true), 30_000);
+    // Until the connection makes the collection, asking for its indexes is an error
+    await waitFor(async () => (await collection.indexes().catch(() => [])).some((index) => index.unique === true), 30_000);
 }, 90_000);
 
 afterAll(async () => {
