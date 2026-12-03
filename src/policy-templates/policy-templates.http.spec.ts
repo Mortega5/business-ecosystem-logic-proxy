@@ -464,6 +464,17 @@ describe('/policyTemplates of the platform', () => {
         expect(await kept.count({ ownerId: SYSTEM_OWNER })).toBe(1);
     });
 
+    it('can be asked for only the platform’s, or only the caller’s own', async () => {
+        await platform('Shared');
+        await make('Mine', AS_ADMIN);
+
+        expect((await listed(AS_ADMIN)).map((template) => template.name).toSorted()).toEqual(['Mine', 'Shared']);
+        expect((await listed(AS_ADMIN, '?scope=platform')).map((template) => template.name)).toEqual(['Shared']);
+        expect((await listed(AS_ADMIN, '?scope=own')).map((template) => template.name)).toEqual(['Mine']);
+        expect((await listed(LOGGED_IN, '?scope=platform')).map((template) => template.name)).toEqual(['Shared']);
+        expect((await call('GET', '?scope=somewhere')).status).toBe(400);
+    });
+
     describe('the switch (enabled)', () => {
         it('hides it from everybody but an administrator, who still sees it and can ask for either kind', async () => {
             const id = await platform('Switched');

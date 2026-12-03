@@ -3,6 +3,7 @@ import { pageQuery } from '../common/paging/page-query';
 import {
     baseViewOf,
     templateEnabledFilter,
+    templateScopeFilter,
     templateFormShape,
     templateSearchFilter,
     type TemplateView
@@ -154,7 +155,7 @@ export type PolicyTemplateForm = z.infer<typeof policyTemplateForm>;
 export const policyTemplateListQuery = pageQuery({
     sortFields: SORT_FIELDS,
     defaultSort: '-updatedAt',
-    filters: { ...templateSearchFilter, ...templateEnabledFilter }
+    filters: { ...templateSearchFilter, ...templateEnabledFilter, ...templateScopeFilter }
 });
 
 export type PolicyTemplateListQuery = z.infer<typeof policyTemplateListQuery>;

@@ -74,7 +74,7 @@ export abstract class TemplateService<
         const caller = callerOf(acting);
         const page = await this.kept.page(
             {
-                ...this.ownerFilter(caller),
+                ...this.ownerFilter(caller, query.scope),
                 ...this.enabledFilter(caller, query),
                 ...this.filterOf(query)
             } as Filter<Doc>,
@@ -169,9 +169,12 @@ export abstract class TemplateService<
     private isPlatform(template: Doc): boolean {
         return this.platformOwner !== undefined && template.ownerId === this.platformOwner;
     }
-    /** The owners whose templates the caller sees: theirs, and the platform's when the kind has them. */
-    private ownerFilter(caller: TemplateCaller): Record<string, unknown> {
-        return { ownerId: this.platformOwner === undefined ? caller.ownerId : [caller.ownerId, this.platformOwner] };
+    /** The owners whose templates the caller sees: theirs, and the platform's when the kind has them (a list can ask for only one of the two). */
+    private ownerFilter(caller: TemplateCaller, scope?: 'own' | 'platform'): Record<string, unknown> {
+        if (this.platformOwner === undefined || scope === 'own') {
+            return { ownerId: caller.ownerId };
+        }
+        return { ownerId: scope === 'platform' ? this.platformOwner : [caller.ownerId, this.platformOwner] };
     }
     /** Only what is enabled, for everybody but an administrator, who sees it all unless they ask (the pickers do). Their own are always enabled. */
     private enabledFilter(caller: TemplateCaller, query: Query): Record<string, unknown> {

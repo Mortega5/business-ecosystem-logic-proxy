@@ -1625,6 +1625,12 @@ paths:
           schema:
             type: string
             maxLength: 100
+        - name: scope
+          in: query
+          description: Only the caller's own templates (`own`) or only the platform's (`platform`), instead of both.
+          schema:
+            type: string
+            enum: [own, platform]
         - name: enabled
           in: query
           description: |

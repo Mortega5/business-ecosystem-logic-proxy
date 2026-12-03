@@ -30,6 +30,8 @@ export interface TemplateListQuery<SortField extends string = string> {
     q?: string | undefined;
     /** Only the templates of the platform that are enabled, or those that are not: asked by an administrator (anybody else gets what is enabled). */
     enabled?: boolean | undefined;
+    /** Only the caller's own templates, or only the platform's, instead of both (the page of the administrator that manages the platform's asks for these). */
+    scope?: 'own' | 'platform' | undefined;
 }
 
 /** What a list can be searched by, in every kind that offers it: add it to the filters of the list query. */
@@ -42,6 +44,9 @@ export const templateEnabledFilter = {
         .transform((value) => value === 'true')
         .optional()
 };
+
+/** For the kinds that have templates of the platform: `?scope=own` or `?scope=platform`, to see only one of the two. */
+export const templateScopeFilter = { scope: z.enum(['own', 'platform']).optional() };
 
 /** What the portal is given of any kind: never who owns it. */
 export interface TemplateView {
