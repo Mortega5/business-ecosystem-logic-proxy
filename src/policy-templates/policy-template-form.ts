@@ -168,6 +168,15 @@ export interface PolicyTemplateView extends TemplateView, PlatformView {
     appliesTo: PolicyUse[];
 }
 
+/** What of a form is kept, as the record keeps it (the policy as the text that was sent). */
+export const contentOf = (form: PolicyTemplateForm): Partial<PolicyTemplate> => ({
+    policyJson: JSON.stringify(form.odrl),
+    placeholders: form.placeholders,
+    // Empty when there is none, so that replacing a template without it takes the old one away
+    naturalLanguage: form.naturalLanguage ?? '',
+    appliesTo: form.appliesTo
+});
+
 /** The view of what a template holds: the service adds what is of the caller and of the platform (`PlatformView`). */
 export const viewOf = (kept: PolicyTemplate): Omit<PolicyTemplateView, keyof PlatformView> => ({
     ...baseViewOf(kept),

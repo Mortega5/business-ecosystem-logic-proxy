@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PolicyTemplateController } from './policy-template.controller';
+import { PolicyTemplateDefaultsService } from './policy-template-defaults.service';
 import { PolicyTemplateRepository } from './policy-template.repository';
 import { PolicyTemplate, PolicyTemplateSchema } from './policy-template.schema';
 import { PolicyTemplateService } from './policy-template.service';
@@ -9,6 +10,6 @@ import { PolicyTemplateService } from './policy-template.service';
 @Module({
     imports: [MongooseModule.forFeature([{ name: PolicyTemplate.name, schema: PolicyTemplateSchema }])],
     controllers: [PolicyTemplateController],
-    providers: [PolicyTemplateRepository, PolicyTemplateService]
+    providers: [PolicyTemplateRepository, PolicyTemplateService, PolicyTemplateDefaultsService]
 })
 export class PolicyTemplatesModule {}

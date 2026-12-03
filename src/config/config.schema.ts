@@ -350,7 +350,13 @@ export const ConfigSchema = z
         datasets: z.object({ enabled: booleanLike }),
         apiAccess: z.object({ enabled: booleanLike }),
         credentialTemplates: z.object({ enabled: booleanLike }),
-        policyTemplates: z.object({ enabled: booleanLike }),
+        policyTemplates: z.object({
+            enabled: booleanLike,
+            // The predefined policies that the platform ships, by key. What each one is checked as at start-up (`PolicyTemplateDefaultsService`); here
+            // only the key, so that a layer of the configuration can add one or override a field of one (objects are merged key by key). `null`, or
+            // `enabled: false`, takes one away
+            defaults: z.record(z.string().regex(/^[a-z0-9-]+$/, 'a key is made of a-z, 0-9 and -'), z.unknown()).default({})
+        }),
         blueprints: z.object({ enabled: booleanLike }),
         software: z.object({ enabled: booleanLike }),
         // The file service, which keeps the files of the datasets. Its address is not one of the upstreams: files are streamed through

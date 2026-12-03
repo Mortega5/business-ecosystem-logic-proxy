@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { SYSTEM_OWNER } from '../templates/system-owner';
 import { TemplateService } from '../templates/template.service';
 import {
+    contentOf,
     viewOf,
     type PolicyTemplateForm,
     type PolicyTemplateListQuery,
@@ -25,12 +26,6 @@ export class PolicyTemplateService extends TemplateService<
     protected viewOf = viewOf;
 
     protected contentOf(form: PolicyTemplateForm): Partial<PolicyTemplate> {
-        return {
-            policyJson: JSON.stringify(form.odrl),
-            placeholders: form.placeholders,
-            // Empty when there is none, so that replacing a template without it takes the old one away
-            naturalLanguage: form.naturalLanguage ?? '',
-            appliesTo: form.appliesTo
-        };
+        return contentOf(form);
     }
 }
