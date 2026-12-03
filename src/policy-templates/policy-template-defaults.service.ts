@@ -57,7 +57,9 @@ export class PolicyTemplateDefaultsService implements OnApplicationBootstrap {
             }
             const head = entryShape.safeParse(entry);
             if (!head.success) {
-                throw new Error(`policyTemplates.defaults.${key} is not valid: ${head.error.issues.map((issue) => issue.message).join('; ')}`);
+                throw new Error(
+                    `policyTemplates.defaults.${key} is not valid: ${head.error.issues.map((issue) => issue.message).join('; ')}`
+                );
             }
             const { enabled, ...content } = head.data;
             if (!enabled) {
@@ -69,7 +71,9 @@ export class PolicyTemplateDefaultsService implements OnApplicationBootstrap {
             }
             const parsed = policyTemplateForm.safeParse(content);
             if (!parsed.success) {
-                const why = parsed.error.issues.map((issue) => `${issue.path.join('.') || 'entry'}: ${issue.message}`).join('; ');
+                const why = parsed.error.issues
+                    .map((issue) => `${issue.path.join('.') || 'entry'}: ${issue.message}`)
+                    .join('; ');
                 throw new Error(`policyTemplates.defaults.${key} is not valid: ${why}`);
             }
             const taken = names.get(parsed.data.name.toLowerCase());
@@ -124,7 +128,9 @@ export class PolicyTemplateDefaultsService implements OnApplicationBootstrap {
         for (const template of await this.kept.find({ ownerId: SYSTEM_OWNER })) {
             if (template.id.startsWith(DEFAULT_ID_PREFIX) && !wanted.has(template.id)) {
                 await this.kept.deleteMany({ ownerId: SYSTEM_OWNER, id: template.id });
-                this.logger.info(`Removed the predefined policy ${template.id}, which the configuration does not have any more`);
+                this.logger.info(
+                    `Removed the predefined policy ${template.id}, which the configuration does not have any more`
+                );
             }
         }
     }

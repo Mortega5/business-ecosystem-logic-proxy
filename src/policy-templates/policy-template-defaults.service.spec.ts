@@ -109,7 +109,14 @@ describe('the predefined policies that the platform ships', () => {
             readOnly: false,
             enabled: true
         } as PolicyTemplate);
-        await kept.create({ ...base, id: 'default:mine', ownerId: 'u-ana', name: 'Ana', readOnly: false, enabled: true } as PolicyTemplate);
+        await kept.create({
+            ...base,
+            id: 'default:mine',
+            ownerId: 'u-ana',
+            name: 'Ana',
+            readOnly: false,
+            enabled: true
+        } as PolicyTemplate);
 
         await apply({});
 
@@ -161,7 +168,9 @@ describe('the predefined policies that the platform ships', () => {
             placeholders: [{ key: 'TARGET', name: 'Target', type: 'string' }]
         };
 
-        await expect(apply({ limited: { ...withValues, placeholders: [] } })).rejects.toThrow('policyTemplates.defaults.limited');
+        await expect(apply({ limited: { ...withValues, placeholders: [] } })).rejects.toThrow(
+            'policyTemplates.defaults.limited'
+        );
 
         await apply({ limited: withValues });
         expect(await platformRecords()).toMatchObject([
