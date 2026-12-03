@@ -4,7 +4,7 @@ import { BadGatewayError, DomainError } from '../../common/domain-error';
 import { AppConfigService } from '../../config/app-config.service';
 import { OperatorService } from '../../operator/operator.service';
 import { MarketplaceSearch } from '../marketplace-search';
-import { isRecord } from '../related-party';
+import { isRecord, partyIdsInRole } from '../related-party';
 import { isResourceId } from '../resource-id.pipe';
 import { parseJson } from '../specification/specifications';
 import { TmfProxy } from '../tmf-proxy';
@@ -175,10 +175,9 @@ export class ProviderDirectory {
                 throw new BadGatewayError('The offerings of the providers could not be read');
             }
             for (const offering of found as unknown[]) {
-                const parties = isRecord(offering) && Array.isArray(offering['relatedParty']) ? (offering['relatedParty'] as unknown[]) : [];
-                for (const party of parties) {
-                    if (isRecord(party) && lower(party['role']) === roles.seller.toLowerCase() && typeof party['id'] === 'string' && isResourceId(party['id'])) {
-                        sellers.add(party['id']);
+                for (const id of partyIdsInRole(isRecord(offering) ? offering['relatedParty'] : undefined, roles.seller)) {
+                    if (isResourceId(id)) {
+                        sellers.add(id);
                     }
                 }
             }

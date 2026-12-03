@@ -4,16 +4,16 @@ import type { AppConfig } from '../config/config.schema';
 /** The user as the authentication leaves it in `req.user`; only what the upstreams are told about. */
 export interface UpstreamUser {
     id: string;
-    userId?: string | null;
-    partyId?: string | null;
-    userPartyId?: string | null;
-    username?: string;
-    displayName?: string;
-    email?: string;
-    roles?: { name: string }[];
-    idp?: string;
-    issuerDid?: string;
-    accessToken?: string;
+    userId?: string | null | undefined;
+    partyId?: string | null | undefined;
+    userPartyId?: string | null | undefined;
+    username?: string | undefined;
+    displayName?: string | undefined;
+    email?: string | undefined;
+    roles?: { name: string }[] | undefined;
+    idp?: string | undefined;
+    issuerDid?: string | undefined;
+    accessToken?: string | undefined;
 }
 
 export type HeaderPolicy = Pick<AppConfig['auth'], 'propagateToken' | 'allowLocalEori' | 'roles'>;

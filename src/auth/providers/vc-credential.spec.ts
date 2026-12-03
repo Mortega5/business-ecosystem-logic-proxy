@@ -4,7 +4,8 @@ import { claimsFromCredential, type CredentialPolicy } from './vc-credential';
 
 const policy: CredentialPolicy = {
     roles: { admin: 'admin', customer: 'customer', seller: 'seller', orgAdmin: 'manager', certifier: 'certifier' },
-    operators: []
+    operators: [],
+    rolesFromCredential: true
 };
 
 const employee = (
@@ -176,13 +177,23 @@ describe('claimsFromCredential: the credential of the issuer of FIWARE', () => {
         verifiableCredential: { type: ['VerifiableCredential', 'UserCredential'], issuer, credentialSubject: subject }
     });
 
-    it('makes the user of the address, with the roles it names, in an organisation that is the issuer', () => {
+    const issuer = 'did:web:issuer.example.org';
+    const organizationRoles = (roles: unknown) =>
+        claimsFromCredential(fiware({ email: 'bob@example.org', roles }), policy).organizations[0]?.roles.map(
+            (role) => role.name
+        );
+
+    it('makes the user of the address, with the roles it names for the organisation, in an organisation that is the issuer', () => {
         const claims = claimsFromCredential(
             fiware({
                 email: 'bob@example.org',
                 firstName: 'Bob',
                 familyName: 'Dylan',
-                roles: [{ names: ['seller', 'reader'] }, { names: ['other'] }]
+                roles: [
+                    { names: ['seller', 'reader'], target: issuer },
+                    { names: ['manager'], target: issuer },
+                    { names: ['other'], target: 'did:web:another.example.org' }
+                ]
             }),
             policy
         );
@@ -192,17 +203,95 @@ describe('claimsFromCredential: the credential of the issuer of FIWARE', () => {
             displayName: 'Bob Dylan',
             roles: [
                 { id: 'seller', name: 'seller' },
-                { id: 'reader', name: 'reader' }
+                { id: 'reader', name: 'reader' },
+                { id: 'manager', name: 'manager' }
             ],
-            issuerDid: 'did:web:issuer.example.org'
+            issuerDid: issuer
         });
         expect(claims.organizations).toEqual([
-            {
-                id: 'did:web:issuer.example.org',
-                name: 'did:web:issuer.example.org',
-                roles: ['seller', 'customer', 'manager'].map((name) => ({ id: name, name }))
-            }
+            { id: issuer, name: issuer, roles: ['customer', 'seller', 'manager'].map((name) => ({ id: name, name })) }
         ]);
+    });
+
+    it('gives the organisation every role and the user the first group, as v11 did, when the roles do not come from the credential', () => {
+        const legacy = { ...policy, rolesFromCredential: false };
+        const claims = claimsFromCredential(
+            fiware({
+                email: 'bob@example.org',
+                roles: [
+                    { names: ['reader'], target: 'did:web:another.example.org' },
+                    { names: ['seller'], target: issuer }
+                ]
+            }),
+            legacy
+        );
+        expect(claims.roles).toEqual([{ id: 'reader', name: 'reader' }]);
+        expect(claims.organizations[0]?.roles.map((role) => role.name)).toEqual(['seller', 'customer', 'manager']);
+    });
+
+    it('makes the organisation a customer only when the credential does not say more', () => {
+        expect(organizationRoles([{ names: ['customer'], target: issuer }])).toEqual(['customer']);
+        expect(organizationRoles([{ names: ['reader', 'admin', 'certifier'], target: issuer }])).toEqual(['customer']);
+    });
+
+    describe('the administrator role', () => {
+        const named = (names: string[], target: string = issuer) => ({
+            email: 'bob@example.org',
+            roles: [{ names, target }]
+        });
+        const rolesOf = (subject: object, claimsPolicy: CredentialPolicy) =>
+            claimsFromCredential(fiware(subject), claimsPolicy).roles.map((role) => role.name);
+        const operator = { ...policy, operators: [issuer] };
+        const legacy = { ...policy, rolesFromCredential: false };
+        const legacyOperator = { ...legacy, operators: [issuer] };
+
+        it('is not given by what the credential says', () => {
+            expect(rolesOf(named(['ADMIN', 'seller']), policy)).toEqual(['seller']);
+            expect(rolesOf(named(['ADMIN', 'seller']), legacy)).toEqual(['seller']);
+        });
+
+        it('is not given to who is not of an operator, whatever the credential says', () => {
+            const another = { operators: ['did:web:another.example.org'] };
+            expect(rolesOf(named(['admin']), { ...policy, ...another })).toEqual([]);
+            expect(rolesOf(named(['admin']), { ...legacy, ...another })).toEqual([]);
+        });
+
+        it('is given to the user of an operator, without the credential naming it, when the roles do not come from it', () => {
+            expect(rolesOf({ email: 'bob@example.org' }, legacyOperator)).toEqual(['admin']);
+            expect(rolesOf(named(['seller']), legacyOperator)).toEqual(['seller', 'admin']);
+        });
+
+        it('is given to the user of an operator only when the credential names it for the organisation, when the roles come from it', () => {
+            expect(rolesOf(named(['seller', 'admin']), operator)).toEqual(['seller', 'admin']);
+            expect(rolesOf(named(['admin', 'ADMIN']), operator)).toEqual(['admin']);
+            expect(rolesOf(named(['seller']), operator)).toEqual(['seller']);
+            expect(rolesOf({ email: 'bob@example.org' }, operator)).toEqual([]);
+            expect(rolesOf(named(['admin'], 'did:web:another.example.org'), operator)).toEqual([]);
+        });
+
+        it('is never a role of the organisation', () => {
+            for (const claimsPolicy of [operator, legacyOperator]) {
+                const claims = claimsFromCredential(fiware(named(['admin', 'seller'])), claimsPolicy);
+                expect(claims.organizations[0]?.roles.map((role) => role.name)).not.toContain('admin');
+            }
+        });
+    });
+
+    it('ignores the roles that are not for the organisation', () => {
+        expect(organizationRoles([{ names: ['seller', 'manager'], target: 'did:web:another.example.org' }])).toEqual([
+            'customer'
+        ]);
+        expect(organizationRoles([{ names: ['seller'] }])).toEqual(['customer']);
+        expect(organizationRoles(undefined)).toEqual(['customer']);
+    });
+
+    it('reads the roles of every group that is for the organisation, in any case', () => {
+        expect(
+            organizationRoles([
+                { names: ['SELLER'], target: issuer },
+                { names: ['Manager', 'seller'], target: issuer }
+            ])
+        ).toEqual(['customer', 'seller', 'manager']);
     });
 
     it('makes up the user of the issuer when there is no address', () => {

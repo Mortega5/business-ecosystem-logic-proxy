@@ -6,6 +6,7 @@ import { AppConfigService } from '../../config/app-config.service';
 import { BodyTextInterceptor } from '../body-text.interceptor';
 import { JsonBodyPipe } from '../json-body.pipe';
 import { CatalogDefaults } from '../catalog/catalog-defaults';
+import { DeploymentSchemas } from './deployment-schemas';
 import { OwnedResources } from '../owned-resources';
 import { ResourceIdPipe } from '../resource-id.pipe';
 import { SellerParties } from '../seller-parties';
@@ -54,9 +55,16 @@ export class SoftwareController {
     private readonly specifications: SoftwareSpecifications;
     private readonly packages: SoftwareSpecifications;
 
-    constructor(proxy: TmfProxy, owned: OwnedResources, config: AppConfigService, sellers: SellerParties, defaults: CatalogDefaults) {
-        this.specifications = new SoftwareSpecifications(proxy, owned, config, sellers, SPECIFICATIONS, defaults);
-        this.packages = new SoftwareSpecifications(proxy, owned, config, sellers, PACKAGES, defaults);
+    constructor(
+        proxy: TmfProxy,
+        owned: OwnedResources,
+        config: AppConfigService,
+        sellers: SellerParties,
+        schemas: DeploymentSchemas,
+        defaults: CatalogDefaults
+    ) {
+        this.specifications = new SoftwareSpecifications(proxy, owned, config, sellers, SPECIFICATIONS, schemas, defaults);
+        this.packages = new SoftwareSpecifications(proxy, owned, config, sellers, PACKAGES, schemas, defaults);
     }
 
     @Get('resourceSpecification')

@@ -3,7 +3,8 @@ import type { Request, Response } from 'express';
 import { UnauthorizedError } from '../../common/domain-error';
 import { AppConfigService } from '../../config/app-config.service';
 import { Public } from '../public.decorator';
-import type { UserProfile } from '../profile/user-profile';
+import { requireUser } from '../access/current-user';
+import type { AuthenticatedUser } from '../request-authenticator';
 import { LOCAL_IDP } from '../providers/identity-provider-registry';
 import { LoginService, sitePath } from './login.service';
 
@@ -80,13 +81,13 @@ export class LoginController {
 
     /** The profile of who is logged in, token included, for a portal that has to call the API with it. */
     @Get('logintoken')
-    token(@Req() req: Request, @Res({ passthrough: true }) res: Response): UserProfile {
+    token(@Req() req: Request, @Res({ passthrough: true }) res: Response): AuthenticatedUser {
         const origin = req.headers['origin'];
         // The portal of another site that the configuration lets in may send the cookie of the session
         if (typeof origin === 'string' && this.config.http.cors.origins.includes(origin)) {
             res.header('Access-Control-Allow-Credentials', 'true');
         }
-        return (req as Request & { user: UserProfile }).user;
+        return requireUser(req);
     }
 
     private async redirectToProvider(req: Request, res: Response, idp: string): Promise<void> {

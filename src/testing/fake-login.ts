@@ -30,6 +30,15 @@ const USERS: Record<string, object> = {
         roles: [{ name: 'orgAdmin' }],
         accessToken: 'acme'
     },
+    // An identity that is the owner of the platform's templates: nobody can act as it
+    platform: {
+        id: 'system:platform',
+        username: 'platform',
+        email: 'platform@example.org',
+        partyId: 'p-platform',
+        roles: [{ name: 'admin' }],
+        accessToken: 'platform'
+    },
     seller: {
         id: 'u-sam',
         username: 'sam',
@@ -72,3 +81,4 @@ export const AS_ADMIN = { authorization: 'Bearer root' };
 export const AS_ORGANISATION = { authorization: 'Bearer acme' };
 export const AS_MEMBER = { authorization: 'Bearer member' };
 export const AS_SELLER = { authorization: 'Bearer seller' };
+export const AS_PLATFORM = { authorization: 'Bearer platform' };

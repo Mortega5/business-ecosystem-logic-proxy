@@ -247,7 +247,7 @@ export class ProductSpecifications extends Specifications {
     /** The characteristics, the picture, the plan and the bundle of what the seller sends; `previous` is what the product has now, nothing when it is made. */
     private async assertValid(req: Request, product: Json, previous: unknown[] | null): Promise<void> {
         // The access policy of a product grants reading the files it names: they have to be the seller's
-        await this.files.checkProductSpecFiles(product, (req as Request & { user?: { partyId?: string } }).user?.partyId);
+        await this.files.checkProductSpecFiles(product, req.user?.partyId);
         if (hasInvalidProfilePicture(product)) {
             throw new DomainError('Product profile picture must use a valid image format (SVG, PNG, JPEG or GIF)', 422);
         }
@@ -271,7 +271,7 @@ export class ProductSpecifications extends Specifications {
         if (bundled.length > MAX_BUNDLED) {
             throw new DomainError(`Product spec bundles cannot contain more than ${MAX_BUNDLED} product specs`, 422);
         }
-        const partyId = (req as Request & { user?: { partyId?: string } }).user?.partyId ?? '';
+        const partyId = req.user?.partyId ?? '';
         for (const reference of bundled as unknown[]) {
             if (!isRecord(reference) || !reference['href']) {
                 throw new DomainError('Missing required field href in bundleProductSpecification', 422);

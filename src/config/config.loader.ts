@@ -104,17 +104,44 @@ export const resolveApplicationPath = (
     return fileExists(DEFAULT_APPLICATION_PATH) ? DEFAULT_APPLICATION_PATH : undefined;
 };
 
+const section = (config: PlainObject, ...path: string[]): unknown =>
+    path.reduce<unknown>((node, key) => (isPlainObject(node) ? node[key] : undefined), config);
+
+/**
+ * v11 let `oauth2.provider` be `vc` next to the SIOP login. In v12 that login is `auth.vc` and the main provider of `auth.idp` is not
+ * used while it is on, so `vc` there is taken as the default provider, and only when the VC login is on, as it was in v11.
+ */
+const acceptLegacyVcProvider = (merged: PlainObject, defaults: PlainObject): PlainObject => {
+    if (section(merged, 'auth', 'idp', 'provider') !== 'vc') {
+        return merged;
+    }
+    const vcOn = section(merged, 'auth', 'vc', 'enabled');
+    if (vcOn !== true && vcOn !== 'true') {
+        throw new Error(
+            'Invalid configuration:\n  - auth.idp.provider: "vc" is the login with verifiable credentials, which is turned on with auth.vc.enabled (BAE_LP_SIOP_ENABLED=true)'
+        );
+    }
+    return deepMerge(merged, { auth: { idp: { provider: section(defaults, 'auth', 'idp', 'provider') } } });
+};
+
 /** defaults < the ones of v11 for the links of the portal < legacy variables < application file < environment variables. */
 export const loadStaticConfig = (options: LoadOptions): AppConfig => {
     const defaults = readYamlFile(options.defaultsPath);
     const application = options.applicationPath === undefined ? {} : readYamlFile(options.applicationPath);
     const legacy = legacyEnvToObject(options.env);
     legacy.used.forEach((variable) => options.onLegacyVariable?.(variable));
-    return parseConfig(deepMerge(deepMerge(deepMerge(deepMerge(defaults, legacyPortalDefaults()), legacy.values), application), envToObject(options.env)));
+    const merged = deepMerge(
+        deepMerge(deepMerge(deepMerge(defaults, legacyPortalDefaults()), legacy.values), application),
+        envToObject(options.env)
+    );
+    return parseConfig(acceptLegacyVcProvider(merged, defaults));
 };
 
 /** The configuration the application runs with: shipped defaults, optional application file and environment. */
-export const loadAppConfig = (env: NodeJS.ProcessEnv, onLegacyVariable?: (variable: LegacyVariable) => void): AppConfig =>
+export const loadAppConfig = (
+    env: NodeJS.ProcessEnv,
+    onLegacyVariable?: (variable: LegacyVariable) => void
+): AppConfig =>
     loadStaticConfig({
         defaultsPath: join(process.cwd(), 'config', 'default.yaml'),
         applicationPath: resolveApplicationPath(env),

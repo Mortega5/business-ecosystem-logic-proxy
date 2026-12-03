@@ -42,7 +42,11 @@ export class PortalConfigService {
 
     async read(): Promise<Json> {
         const { auth, portal, quotes, catalog, dsp, fileService } = this.config;
-        const [features, searchFilters, contributed] = await Promise.all([this.flags.all(), this.searchFilters(), this.contributors.collect()]);
+        const [features, searchFilters, contributed] = await Promise.all([
+            this.flags.all(),
+            this.searchFilters(),
+            this.contributors.collect()
+        ]);
         const own: Json = {
             roles: {
                 seller: auth.roles.seller,
@@ -65,6 +69,7 @@ export class PortalConfigService {
             reservedCatalogNames: catalog.systemCategories.map((category) => category.name.trim().toLowerCase()),
             searchFilters,
             blueprintSchema: catalog.blueprintSchema,
+            deploymentDefinitionSchema: catalog.deploymentDefinitionSchema,
             // What the portal needs to log in with a wallet: where the verifier is and how the answer comes back. Without the login with
             // credentials there is nothing else to say
             siop: auth.vc.enabled
@@ -85,7 +90,9 @@ export class PortalConfigService {
             datasetFilesEnabled: features.datasets && fileService.enabled,
             datasetMaxSizeBytes: fileService.maxSizeMb * 1024 * 1024,
             datasetAcceptedTypes: fileService.acceptedTypes,
-            ...(dsp.contractDefinitionSchema === undefined ? {} : { dspContractDefinitionSchema: dsp.contractDefinitionSchema }),
+            ...(dsp.contractDefinitionSchema === undefined
+                ? {}
+                : { dspContractDefinitionSchema: dsp.contractDefinitionSchema }),
             ...Object.fromEntries(FEATURE_NAMES.map((feature) => [FEATURES[feature].dbName, features[feature]]))
         };
         // What an extension adds goes first, so that it never replaces what the core says

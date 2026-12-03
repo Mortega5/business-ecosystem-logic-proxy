@@ -9,8 +9,8 @@ import { callerParty, isOwnedOnlyBy, isRecord, isRelatedAs } from '../related-pa
 import { ResourceIdPipe } from '../resource-id.pipe';
 import { SellerParties } from '../seller-parties';
 import { TmfProxy } from '../tmf-proxy';
-import type { UpstreamUser } from '../upstream-headers';
 import { parseBillingAccount, sellerView, validateContacts } from './billing-account';
+import { requireUser } from '../../auth/access/current-user';
 
 const parseJson = (text: string): unknown => {
     try {
@@ -104,7 +104,7 @@ export class AccountController {
         }
         validateContacts(account);
         const [owner] = account['relatedParty'] as Record<string, unknown>[];
-        account['relatedParty'] = this.sellers.of(owner as Record<string, unknown>, (req as Request & { user: UpstreamUser }).user);
+        account['relatedParty'] = this.sellers.of(owner as Record<string, unknown>, requireUser(req));
         return this.proxy.forward(req, res, { upstream: 'tmforum.account', path: '/billingAccount', body: JSON.stringify(account) });
     }
 

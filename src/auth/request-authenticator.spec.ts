@@ -43,6 +43,30 @@ describe('RequestAuthenticator', () => {
         expect(authenticate).toHaveBeenNthCalledWith(2, 'tok');
     });
 
+    it('forgets a token of the session that is not valid anymore, and the request goes on as anonymous', async () => {
+        const { run, authenticate } = setup();
+        authenticate.mockRejectedValue(new UnauthorizedError('Your access token has expired'));
+        const session: { accessToken?: string; other?: string } = { accessToken: 'dead', other: 'kept' };
+        expect(await run({}, session)).toBeUndefined();
+        expect(session).toEqual({ other: 'kept' });
+    });
+
+    it('refuses a token of the headers that is not valid, and keeps the session as it was', async () => {
+        const { run, authenticate } = setup();
+        authenticate.mockRejectedValue(new UnauthorizedError('It has not been possible to obtain your user info'));
+        const session = { accessToken: 'alive' };
+        await expect(run({ authorization: 'Bearer dead' }, session)).rejects.toBeInstanceOf(UnauthorizedError);
+        expect(session).toEqual({ accessToken: 'alive' });
+    });
+
+    it('does not forget the token of the session when the failure is not a refusal of it', async () => {
+        const { run, authenticate } = setup();
+        authenticate.mockRejectedValue(new Error('boom'));
+        const session = { accessToken: 'alive' };
+        await expect(run({}, session)).rejects.toThrow('boom');
+        expect(session).toEqual({ accessToken: 'alive' });
+    });
+
     it('does not identify a request that carries nothing', async () => {
         const { run, authenticate } = setup();
         expect(await run({})).toBeUndefined();

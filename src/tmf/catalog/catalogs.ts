@@ -13,9 +13,10 @@ import { SellerParties } from '../seller-parties';
 import { parseJson, PUBLIC_STATUSES, Specifications, type SpecificationApi, type Undo } from '../specification/specifications';
 import { validateNameAndDescription } from '../specification/specification-rules';
 import { TmfProxy } from '../tmf-proxy';
-import type { UpstreamUser } from '../upstream-headers';
 import { CatalogDefaults } from './catalog-defaults';
 import { DEFAULT_CATALOG_TYPE, systemEntityViolation } from './category-rules';
+import { hasRole } from '../../auth/access/roles';
+import { requireUser } from '../../auth/access/current-user';
 
 // What a catalog name cannot have; it goes to the search of the portal and to the queries of the API
 const INVALID_NAME = /[<>%'"|]/;
@@ -65,9 +66,8 @@ export class Catalogs extends Specifications {
      */
     override async list(req: Request, res: Response): Promise<void> {
         const asked = parseRequest(catalogsQuery, req.query, 'Invalid query');
-        const partyId = (req as Request & { user?: UpstreamUser }).user?.partyId;
-        const admin = this.config.auth.roles.admin.toLowerCase();
-        const unrestricted = ((req as Request & { user?: UpstreamUser }).user?.roles ?? []).some((role) => role.name.toLowerCase() === admin);
+        const partyId = req.user?.partyId;
+        const unrestricted = hasRole(req.user?.roles, this.config.auth.roles.admin);
         const own = unrestricted || (partyId !== undefined && asked['relatedParty.id'] === partyId);
         const statuses = asked.lifecycleStatus?.split(',').map((status) => status.toLowerCase());
         if (!own && (statuses === undefined || !statuses.every((status) => PUBLIC_STATUSES.includes(status)))) {
@@ -196,7 +196,7 @@ export class Catalogs extends Specifications {
             isRoot: true,
             name: catalog['name'],
             lifecycleStatus: 'Launched',
-            relatedParty: this.sellers.of(seller as Record<string, unknown>, (req as Request & { user: UpstreamUser }).user)
+            relatedParty: this.sellers.of(seller as Record<string, unknown>, requireUser(req))
         };
         const response = await this.proxy.send(req, { upstream: 'tmforum.catalog', path: '/category', body: JSON.stringify(category), ...AS_JSON, search: '' });
         const created = parseJson(response.body);

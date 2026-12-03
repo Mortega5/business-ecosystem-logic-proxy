@@ -52,6 +52,7 @@ access token; the profile is in the authentication store.
 | `BAE_LP_SIOP_OPERATORS` | `auth.vc.operators` | Comma separated: issuers, or organisation identifiers, whose users are administrators of the platform |
 | `BAE_LP_SIOP_CERT_ISSUERS` | `auth.vc.certIssuers` | Comma separated: the DIDs of the issuers trusted to certify a product (see below). With none, no certificate is accepted |
 | `BAE_LP_OAUTH2_ORG_CERTIFIER_ROLE` | `auth.roles.certifier` | Name of the role of a certifier (`certifier` by default) |
+| | `auth.vc.rolesFromCredential` | `false` by default: every organisation of a credential of the issuer of FIWARE is a customer, a seller and an administrator, as in v11. When `true` the credential says which of them it is. It also applies when `auth.idp.provider` is `oidc-discover` and the token carries a credential |
 | | `auth.vc.bindPollToSession` | `true` by default: the poll needs the session cookie of the browser |
 
 `GET /config` gives the portal a `siop` object: `{ "enabled": false }` when the login is off, and with the login on `enabled`,
@@ -78,7 +79,11 @@ From the credential in the token of the verifier. The token carries it as it is 
   `uploadCertificate`) the certifier role.
 - **The credential of the issuer of FIWARE** (any other type). `id` and `email` are the address of the subject (or `<issuer>:individual`
   and `<issuer with dots>@email.com` when it has none), the roles are the names of its first group of roles, and the organisation is the
-  issuer, with the seller, customer and organisation administrator roles.
+  issuer, with the seller, customer and organisation administrator roles. With `auth.vc.rolesFromCredential` on, the roles are the names
+  of the groups whose `target` is the issuer, and the organisation is always a customer and has the seller or the organisation
+  administrator role only when one of those names is it.
+  The platform administrator role is never taken from the credential: the person has it when the issuer of the credential (the
+  organisation) is in `auth.vc.operators` and, with `auth.vc.rolesFromCredential` on, the credential names it for the organisation too.
 
 The user name is the part of the address before the `@`, the display name is the first name and the family name, the expiry is the `exp`
 of the token, and the issuer is kept as `issuerDid`.

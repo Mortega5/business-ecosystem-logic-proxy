@@ -15,6 +15,7 @@ import { TmfProxy } from '../tmf-proxy';
 import type { UpstreamUser } from '../upstream-headers';
 import { ProviderDirectory } from './provider-directory';
 import { parsePartyChanges, validateOrganizationChanges } from './party-changes';
+import { hasRole } from '../../auth/access/roles';
 
 const NOT_ALLOWED = 'You are not allowed to access this resource';
 
@@ -48,7 +49,7 @@ export class PartyController {
     ) {}
 
     private user(req: Request): UpstreamUser {
-        const user = (req as Request & { user?: UpstreamUser }).user;
+        const user = req.user;
         if (user === undefined) {
             throw new ForbiddenError(NOT_ALLOWED);
         }
@@ -107,8 +108,7 @@ export class PartyController {
     updateOrganization(@Param('id', ResourceIdPipe) id: string, @Body(JsonBodyPipe) body: string, @Req() req: Request, @Res() res: Response): Promise<void> {
         const changes = this.editable(body);
         const user = this.user(req);
-        const orgAdmin = this.config.auth.roles.orgAdmin.toLowerCase();
-        if (id !== user.partyId || !this.actsForOrganization(user) || !(user.roles ?? []).some((role) => role.name.toLowerCase() === orgAdmin)) {
+        if (id !== user.partyId || !this.actsForOrganization(user) || !hasRole(user.roles, this.config.auth.roles.orgAdmin)) {
             throw new ForbiddenError(NOT_ALLOWED);
         }
         validateOrganizationChanges(changes);

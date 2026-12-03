@@ -10,12 +10,16 @@ export interface UpstreamRequest {
     headers?: Record<string, string>;
     body?: string | Uint8Array<ArrayBuffer> | FormData | ReadableStream<Uint8Array>;
     timeoutMs?: number;
+    /** The answer is a file: its bytes come in `raw` and `body` stays empty. */
+    binary?: boolean;
 }
 
 export interface UpstreamResponse {
     status: number;
     headers: Headers;
     body: string;
+    /** The bytes of the answer, only when the request was `binary`. */
+    raw?: Uint8Array;
 }
 
 export type UpstreamErrorKind = 'http' | 'timeout' | 'network';
@@ -36,7 +40,7 @@ export class UpstreamError extends Error {
 
 export abstract class UpstreamClient {
     /** Resolves for any HTTP status; rejects with an UpstreamError on timeouts and network failures. */
-    abstract send(request: UpstreamRequest): Promise<UpstreamResponse>;
+    abstract send(request: UpstreamRequest): Promise<UpstreamResponse>
 
     /** Like send, but rejects with an UpstreamError on non-2xx statuses and parses the JSON body. */
     async json<T = unknown>(request: UpstreamRequest): Promise<T> {

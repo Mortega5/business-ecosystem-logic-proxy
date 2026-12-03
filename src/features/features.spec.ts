@@ -21,6 +21,8 @@ const staticValues = {
     launchValidation: { enabled: false },
     datasets: { enabled: false },
     apiAccess: { enabled: false },
+    credentialTemplates: { enabled: false },
+    policyTemplates: { enabled: false },
     blueprints: { enabled: true },
     software: { enabled: true },
     blog: { enabled: true },
@@ -38,6 +40,8 @@ const staticFeatures = {
     launchValidation: false,
     datasets: false,
     apiAccess: false,
+    credentialTemplates: false,
+    policyTemplates: false,
     blueprints: true,
     software: true,
     blog: true,
@@ -60,7 +64,8 @@ class FakeDocuments extends ConfigDocumentRepository {
     }
 }
 
-const build = (documents: FakeDocuments, config: AppConfigService = staticConfig) => new FeatureFlagService(config, documents);
+const build = (documents: FakeDocuments, config: AppConfigService = staticConfig) =>
+    new FeatureFlagService(config, documents);
 
 describe('FeatureFlagService', () => {
     let documents: FakeDocuments;

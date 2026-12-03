@@ -27,6 +27,7 @@ const vc = {
     verifierJwksPath: '/.well-known/jwks',
     operators: [],
     certIssuers: [],
+    rolesFromCredential: false,
     bindPollToSession: true
 };
 const auth = (override: Record<string, unknown> = {}, idp: Record<string, unknown> = {}) =>

@@ -61,6 +61,14 @@ export class AppConfigService {
         return this.value.apiAccess;
     }
 
+    get credentialTemplates(): AppConfig['credentialTemplates'] {
+        return this.value.credentialTemplates;
+    }
+
+    get policyTemplates(): AppConfig['policyTemplates'] {
+        return this.value.policyTemplates;
+    }
+
     get blueprints(): AppConfig['blueprints'] {
         return this.value.blueprints;
     }

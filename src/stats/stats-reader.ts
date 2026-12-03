@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { BadGatewayError } from '../common/domain-error';
 import { AppConfigService } from '../config/app-config.service';
-import { isRecord } from '../tmf/related-party';
+import { isRecord, partyIdsInRole } from '../tmf/related-party';
 import { isResourceId } from '../tmf/resource-id.pipe';
 import type { Figures } from './stats.store';
 import { TmfReader } from './tmf-reader';
@@ -27,13 +27,10 @@ export class StatsReader {
     }
 
     private sellers(offerings: Record<string, unknown>[]): string[] {
-        const seller = this.config.auth.roles.seller.toLowerCase();
         const ids = new Set<string>();
         for (const offering of offerings) {
-            const parties = Array.isArray(offering['relatedParty']) ? (offering['relatedParty'] as unknown[]) : [];
-            for (const party of parties) {
-                const id = isRecord(party) ? text(party['id']) : undefined;
-                if (isRecord(party) && id !== undefined && isResourceId(id) && text(party['role'])?.toLowerCase() === seller) {
+            for (const id of partyIdsInRole(offering['relatedParty'], this.config.auth.roles.seller)) {
+                if (isResourceId(id)) {
                     ids.add(id);
                 }
             }

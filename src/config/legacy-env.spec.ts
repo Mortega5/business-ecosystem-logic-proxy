@@ -19,13 +19,20 @@ describe('legacyEnvToObject', () => {
         };
 
         expect(legacyEnvToObject(env).values).toEqual({
-            app: { port: '443', https: { enabled: 'true', certFile: '/tls/cert.pem', keyFile: '/tls/key.pem', caFile: '/tls/ca.pem' } }
+            app: {
+                port: '443',
+                https: { enabled: 'true', certFile: '/tls/cert.pem', keyFile: '/tls/key.pem', caFile: '/tls/ca.pem' }
+            }
         });
-        expect(legacyEnvToObject({ ...env, BAE_LP_HTTPS_PORT: '8443' }).values).toMatchObject({ app: { port: '8443' } });
+        expect(legacyEnvToObject({ ...env, BAE_LP_HTTPS_PORT: '8443' }).values).toMatchObject({
+            app: { port: '8443' }
+        });
     });
 
     it('keeps the plain port while HTTPS is not enabled, whatever else is set', () => {
-        expect(legacyEnvToObject({ BAE_LP_PORT: '8004', BAE_LP_HTTPS_PORT: '8443', BAE_LP_HTTPS_ENABLED: 'false' }).values).toEqual({
+        expect(
+            legacyEnvToObject({ BAE_LP_PORT: '8004', BAE_LP_HTTPS_PORT: '8443', BAE_LP_HTTPS_ENABLED: 'false' }).values
+        ).toEqual({
             app: { port: '8004' }
         });
     });
@@ -75,7 +82,9 @@ describe('legacyEnvToObject', () => {
 
     it('reports only the variables that are set and ignores empty ones', () => {
         expect(legacyEnvToObject({ BAE_LP_PORT: '', BAE_LP_MONGO_SERVER: '' })).toEqual({ values: {}, used: [] });
-        expect(legacyEnvToObject({ PATH: '/bin', BAE_APP__PORT: '9000', BAE_LP_SOMETHING_THAT_IS_NOT_ONE: 'x' })).toEqual({ values: {}, used: [] });
+        expect(
+            legacyEnvToObject({ PATH: '/bin', BAE_APP__PORT: '9000', BAE_LP_SOMETHING_THAT_IS_NOT_ONE: 'x' })
+        ).toEqual({ values: {}, used: [] });
     });
 });
 
@@ -125,6 +134,19 @@ describe('feature variables', () => {
         });
     });
 
+    it('takes the schema of the deployment and the allowed prefixes, a list separated by commas, into the catalog section', () => {
+        const { values } = legacyEnvToObject({
+            BAE_LP_DEPLOYMENT_DEFINITION_SCHEMA: 'https://schemas.example.org/deployment.json',
+            BAE_LP_SCHEMA_ALLOWED_PREFIXES: 'https://a.example.org/, https://b.example.org/'
+        });
+        expect(values).toEqual({
+            catalog: {
+                deploymentDefinitionSchema: 'https://schemas.example.org/deployment.json',
+                schemaAllowList: ['https://a.example.org/', 'https://b.example.org/']
+            }
+        });
+    });
+
     it('moves the settings of the default catalog and of the related party schema into the catalog section', () => {
         const { values } = legacyEnvToObject({
             BAE_LP_DEFAULT_CATALOG_ID: 'urn:ngsi-ld:catalog:1',
@@ -132,12 +154,18 @@ describe('feature variables', () => {
             BAE_LP_PARTY_LOCATION: 'https://schemas.example.org/party.json'
         });
         expect(values).toEqual({
-            catalog: { defaultCatalogId: 'urn:ngsi-ld:catalog:1', defaultCatalogName: 'platform', partyLocation: 'https://schemas.example.org/party.json' }
+            catalog: {
+                defaultCatalogId: 'urn:ngsi-ld:catalog:1',
+                defaultCatalogName: 'platform',
+                partyLocation: 'https://schemas.example.org/party.json'
+            }
         });
     });
 
     it('reads a blank payment provider as none', () => {
-        expect(legacyEnvToObject({ BAE_LP_PAYMENT_PROVIDER: '  ' }).values).toEqual({ purchase: { paymentProvider: 'none' } });
+        expect(legacyEnvToObject({ BAE_LP_PAYMENT_PROVIDER: '  ' }).values).toEqual({
+            purchase: { paymentProvider: 'none' }
+        });
     });
 });
 
@@ -145,11 +173,16 @@ describe('legacy endpoint variables', () => {
     const endpoint = (name: string, vars: Record<string, string>): NodeJS.ProcessEnv =>
         Object.fromEntries(Object.entries(vars).map(([suffix, value]) => [`BAE_LP_ENDPOINT_${name}_${suffix}`, value]));
     const apis = (values: unknown) =>
-        (values as { upstreams: { tmforum: { apis: Record<string, Record<string, unknown>> } } }).upstreams.tmforum.apis;
+        (values as { upstreams: { tmforum: { apis: Record<string, Record<string, unknown>> } } }).upstreams.tmforum
+            .apis;
 
     it('translates the host, port and path of an API', () => {
         const { values, used } = legacyEnvToObject(
-            endpoint('CATALOG', { HOST: 'tm-forum-api-svc', PORT: '8080', PATH: '/tmf-api/productCatalogManagement/v4' })
+            endpoint('CATALOG', {
+                HOST: 'tm-forum-api-svc',
+                PORT: '8080',
+                PATH: '/tmf-api/productCatalogManagement/v4'
+            })
         );
         expect(apis(values)).toEqual({
             catalog: { host: 'tm-forum-api-svc', port: '8080', path: '/tmf-api/productCatalogManagement/v4' }
@@ -162,7 +195,9 @@ describe('legacy endpoint variables', () => {
     });
 
     it('turns SECURED into the scheme and leaves the path out when there is no PATH, so the default one stays', () => {
-        expect(apis(legacyEnvToObject(endpoint('QUOTE', { HOST: 'quote', PORT: '8443', SECURED: 'true' })).values)).toEqual({
+        expect(
+            apis(legacyEnvToObject(endpoint('QUOTE', { HOST: 'quote', PORT: '8443', SECURED: 'true' })).values)
+        ).toEqual({
             quote: { host: 'quote', port: '8443', scheme: 'https' }
         });
         expect(apis(legacyEnvToObject(endpoint('QUOTE', { SECURED: 'no' })).values).quote).toEqual({ scheme: 'http' });
@@ -186,15 +221,25 @@ describe('legacy endpoint variables', () => {
         expect(legacyEnvToObject(endpoint('REVENUE', { HOST: 'revenue', PORT: '8080' })).values).toEqual({
             upstreams: { revenue: { host: 'revenue', port: '8080' } }
         });
-        expect(apis(legacyEnvToObject(endpoint('INVOICING', { HOST: 'tmf', PORT: '8080' })).values).invoicing).toEqual({ host: 'tmf', port: '8080' });
-        expect(legacyEnvToObject(endpoint('REVENUE', { HOST: 'revenue', PORT: '8080', PATH: '/other' })).values).toEqual({
+        expect(apis(legacyEnvToObject(endpoint('INVOICING', { HOST: 'tmf', PORT: '8080' })).values).invoicing).toEqual({
+            host: 'tmf',
+            port: '8080'
+        });
+        expect(
+            legacyEnvToObject(endpoint('REVENUE', { HOST: 'revenue', PORT: '8080', PATH: '/other' })).values
+        ).toEqual({
             upstreams: { revenue: { host: 'revenue', port: '8080', path: '/other' } }
         });
     });
 
     it('turns the address of the contact form notification into an upstream', () => {
-        expect(legacyEnvToObject({ BAE_LP_CONTACT_US_NOTIFICATION_URL: 'https://mail.example.org:8443/notify/contact' }).values).toEqual({
-            upstreams: { contactUs: { host: 'mail.example.org', port: '8443', scheme: 'https', path: '/notify/contact' } }
+        expect(
+            legacyEnvToObject({ BAE_LP_CONTACT_US_NOTIFICATION_URL: 'https://mail.example.org:8443/notify/contact' })
+                .values
+        ).toEqual({
+            upstreams: {
+                contactUs: { host: 'mail.example.org', port: '8443', scheme: 'https', path: '/notify/contact' }
+            }
         });
         expect(legacyEnvToObject({ BAE_LP_CONTACT_US_NOTIFICATION_URL: 'http://mail/' }).values).toEqual({
             upstreams: { contactUs: { host: 'mail', scheme: 'http', path: '' } }
@@ -203,13 +248,19 @@ describe('legacy endpoint variables', () => {
     });
 
     it('turns the address of the billing engine into an upstream', () => {
-        expect(legacyEnvToObject({ BAE_LP_BILLING_ENGINE_URL: 'http://engine:8080/billing/previewPrice' }).values).toEqual({
-            upstreams: { billingEngine: { host: 'engine', port: '8080', scheme: 'http', path: '/billing/previewPrice' } }
+        expect(
+            legacyEnvToObject({ BAE_LP_BILLING_ENGINE_URL: 'http://engine:8080/billing/previewPrice' }).values
+        ).toEqual({
+            upstreams: {
+                billingEngine: { host: 'engine', port: '8080', scheme: 'http', path: '/billing/previewPrice' }
+            }
         });
     });
 
     it('configures the standalone upstreams', () => {
-        const { values } = legacyEnvToObject(endpoint('CHARGING', { HOST: 'charging.svc.cluster.local', PORT: '8006' }));
+        const { values } = legacyEnvToObject(
+            endpoint('CHARGING', { HOST: 'charging.svc.cluster.local', PORT: '8006' })
+        );
         expect(values).toEqual({ upstreams: { charging: { host: 'charging.svc.cluster.local', port: '8006' } } });
     });
 });

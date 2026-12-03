@@ -46,7 +46,8 @@ const setup = (
                     orgAdmin: 'manager',
                     certifier: 'certifier'
                 },
-                operators: []
+                operators: [],
+                rolesFromCredential: false
             },
             timeoutMs: 1000,
             fetcher

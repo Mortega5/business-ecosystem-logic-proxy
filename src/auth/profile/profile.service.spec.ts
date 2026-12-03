@@ -5,16 +5,29 @@ import { BadGatewayError, UnauthorizedError } from '../../common/domain-error';
 import { listenToMetricEvents, type MetricEvents } from '../../metrics/metric-events';
 import type { IdentityProvider, IdentityTokens } from '../providers/identity-provider';
 import { IdentityProviderRegistry } from '../providers/identity-provider-registry';
+import { IdpError } from '../providers/idp-http';
 import { MemoryAuthStore } from '../store/memory-auth-store';
 import type { PartyRegistry } from './party-registry';
 import { ProfileService } from './profile.service';
 import type { IdentityClaims } from './user-profile';
 
-const CONFIG = { auth: { replacedTokenGraceMs: 30_000, profileTtlMs: 7_200_000, refreshMarginSeconds: 5, defaultTokenLifetimeSeconds: 1800 } } as AppConfigService;
+const CONFIG = {
+    auth: {
+        replacedTokenGraceMs: 30_000,
+        profileTtlMs: 7_200_000,
+        refreshMarginSeconds: 5,
+        defaultTokenLifetimeSeconds: 1800
+    }
+} as AppConfigService;
 const later = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 const nowS = (): number => Math.floor(Date.now() / 1000);
 
-const ana: IdentityClaims = { id: 'idm-ana', username: 'ana', roles: [{ name: 'seller' }], organizations: [{ id: 'org-1', name: 'Acme', roles: [{ name: 'seller' }] }] };
+const ana: IdentityClaims = {
+    id: 'idm-ana',
+    username: 'ana',
+    roles: [{ name: 'seller' }],
+    organizations: [{ id: 'org-1', name: 'Acme', roles: [{ name: 'seller' }] }]
+};
 
 class FakeProvider implements IdentityProvider {
     claimsCalls: string[] = [];
@@ -64,7 +77,12 @@ class FakeParties {
     }
 }
 
-const logger = { setContext: () => undefined, info: () => undefined, warn: () => undefined, debug: () => undefined } as unknown as PinoLogger;
+const logger = {
+    setContext: () => undefined,
+    info: () => undefined,
+    warn: () => undefined,
+    debug: () => undefined
+} as unknown as PinoLogger;
 
 const setup = () => {
     const local = new FakeProvider('local');
@@ -112,7 +130,11 @@ describe('ProfileService: a token the proxy has not seen', () => {
         const { local, parties, service } = setup();
         local.valid.set('api-token', ana);
 
-        await Promise.all([service.authenticate('api-token'), service.authenticate('api-token'), service.authenticate('api-token')]);
+        await Promise.all([
+            service.authenticate('api-token'),
+            service.authenticate('api-token'),
+            service.authenticate('api-token')
+        ]);
 
         expect(local.claimsCalls).toHaveLength(1);
         expect(parties.individualCalls).toBe(1);
@@ -167,7 +189,10 @@ describe('ProfileService: a token the proxy has not seen', () => {
 });
 
 describe('ProfileService: a token that ends', () => {
-    const admitNearExpiry = async (setupResult: ReturnType<typeof setup>, refreshToken = 'refresh-1'): Promise<void> => {
+    const admitNearExpiry = async (
+        setupResult: ReturnType<typeof setup>,
+        refreshToken = 'refresh-1'
+    ): Promise<void> => {
         await setupResult.service.admit(ana, { accessToken: 'old-token', refreshToken, expire: nowS() + 2 }, 'fiware');
     };
 
@@ -194,7 +219,11 @@ describe('ProfileService: a token that ends', () => {
         const context = setup();
         await admitNearExpiry(context);
 
-        const profiles = await Promise.all([context.service.authenticate('old-token'), context.service.authenticate('old-token'), context.service.authenticate('old-token')]);
+        const profiles = await Promise.all([
+            context.service.authenticate('old-token'),
+            context.service.authenticate('old-token'),
+            context.service.authenticate('old-token')
+        ]);
 
         expect(context.fiware.refreshCalls).toHaveLength(1);
         expect(profiles.map((profile) => profile.accessToken)).toEqual(['new-token', 'new-token', 'new-token']);
@@ -232,6 +261,35 @@ describe('ProfileService: a token that ends', () => {
         context.fiware.refreshFails = true;
 
         await expect(context.service.authenticate('old-token')).rejects.toBeInstanceOf(UnauthorizedError);
+    });
+
+    it('is refused when the provider answers a client error to the refresh', async () => {
+        const context = setup();
+        await admitNearExpiry(context);
+        context.fiware.refresh = () => Promise.reject(new IdpError('The identity provider answered 400', 400));
+
+        await expect(context.service.authenticate('old-token')).rejects.toBeInstanceOf(UnauthorizedError);
+    });
+
+    it('is a failure of the gateway, not a refusal, when the provider cannot be reached to refresh it', async () => {
+        const context = setup();
+        await admitNearExpiry(context);
+
+        for (const failure of [
+            new IdpError('The identity provider answered 503', 503),
+            new IdpError('The identity provider did not answer a JSON object'),
+            new TypeError('fetch failed')
+        ]) {
+            context.fiware.refresh = () => Promise.reject(failure);
+            await expect(context.service.authenticate('old-token')).rejects.toBeInstanceOf(BadGatewayError);
+        }
+    });
+
+    it('is a failure of the gateway, not a refusal, when the provider cannot be reached to ask about a token', async () => {
+        const context = setup();
+        context.local.claimsOf = () => Promise.reject(new IdpError('The identity provider answered 502', 502));
+
+        await expect(context.service.authenticate('api-token')).rejects.toBeInstanceOf(BadGatewayError);
     });
 
     it('is refused when it cannot be refreshed because it came without a refresh token', async () => {

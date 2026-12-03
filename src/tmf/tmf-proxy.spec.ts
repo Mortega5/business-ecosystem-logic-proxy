@@ -70,8 +70,8 @@ beforeAll(async () => {
     });
     app = await createApp(Root);
     // Stands for the authentication, which has run before the controller
-    app.use((req: Request & { user?: object }, _res: Response, next: () => void) => {
-        req.user = { id: 'u-ana', username: 'ana', email: 'ana@example.org', partyId: 'p-ana', roles: [{ name: 'Seller' }], accessToken: 'token-1' };
+app.use((req: Request, _res: Response, next: () => void) => {
+        req.user = { id: 'u-ana', username: 'ana', email: 'ana@example.org', partyId: 'p-ana', roles: [{ name: 'Seller' }], accessToken: 'token-1' } as never;
         next();
     });
     await app.listen(0);

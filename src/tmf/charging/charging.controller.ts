@@ -1,8 +1,9 @@
-import { All, Body, Controller, Get, Post, Req, Res, UseGuards, UseInterceptors } from '@nestjs/common';
+import { All, Body, Controller, Get, Param, Post, Req, Res, UseGuards, UseInterceptors } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { BodyTextInterceptor } from '../body-text.interceptor';
 import { OptionalAuth } from '../../auth/public.decorator';
 import { NotFoundError } from '../../common/domain-error';
+import { assertSafePath } from '../../http-client/safe-path';
 import { AdministratorGuard } from '../administrator.guard';
 import { AS_JSON, PRIVATE } from '../http-options';
 import { JsonObjectBodyPipe } from '../json-body.pipe';
@@ -53,6 +54,14 @@ export class ChargingController {
     @Post('api/assetManagement/assets/uploadJob')
     uploadFile(@Body(JsonObjectBodyPipe) body: string, @Req() req: Request, @Res() res: Response): Promise<void> {
         return this.proxy.forward(req, res, { upstream: 'charging', path: '/charging/api/assetManagement/assets/uploadJob', body: checkedFileUpload(body), ...AS_JSON });
+    }
+
+    // The images of the assets are loaded by the browser, which has no session to send; the backend says who may see each one
+    @OptionalAuth()
+    @Get('media/assets/:orgId/:img')
+    media(@Param('orgId') orgId: string, @Param('img') img: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+        const path = assertSafePath(`/charging/media/assets/${encodeURIComponent(orgId)}/${encodeURIComponent(img)}`);
+        return this.proxy.forward(req, res, { upstream: 'charging', path, search: '', binary: true, responseHeaders: { 'cache-control': 'private' } });
     }
 
     @All(['', '{*path}'])

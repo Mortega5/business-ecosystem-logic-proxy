@@ -1,3 +1,4 @@
+import { sameRole } from '../../../auth/access/roles';
 import { SUPPORT_SPECIFICATION, SUPPORT_SPECIFICATION_TYPE } from '../../software/software-rules';
 import type { Catalog } from '../../schemas/catalog';
 import type { Category } from '../../schemas/category';
@@ -48,7 +49,7 @@ export class PlatformBootstrap {
     ) {}
 
     private isSeller(party: RelatedParty): boolean {
-        return party.role.toLowerCase() === this.settings.sellerRole.toLowerCase();
+        return sameRole(party.role, this.settings.sellerRole);
     }
 
     private hasSeller(catalog: Catalog): boolean {

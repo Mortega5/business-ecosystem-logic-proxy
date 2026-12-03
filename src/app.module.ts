@@ -6,6 +6,8 @@ import { AppConfigModule } from './config/app-config.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { BlogModule } from './blog/blog.module';
 import { ComplianceModule } from './compliance/compliance.module';
+import { CredentialConfigsModule } from './credential-configs/credential-configs.module';
+import { PolicyTemplatesModule } from './policy-templates/policy-templates.module';
 import { DomeModule } from './dome/dome.module';
 import { FeaturesModule } from './features/features.module';
 import { ContactUsModule } from './contact-us/contact-us.module';
@@ -38,5 +40,48 @@ import { LoggingModule } from './logging/logging.module';
 import { MetricsModule } from './metrics/metrics.module';
 import { MongoPersistenceModule } from './persistence/mongo-persistence.module';
 
-@Module({ imports: [AppConfigModule, VersionModule, ContactUsModule, StatsModule, CartModule, PaymentModule, PortalModule, FeedbackModule, FilesModule, AuthModule, LoginModule, IdpModule, LoggingModule, MongoPersistenceModule, FeaturesModule, HealthModule, MetricsModule, DocumentModule, RevenueModule, SearchModule, InvoicingModule, QuoteModule, InventoryModule, AccountModule, BillingModule, PartyModule, ResourceModule, ServiceModule, ChargingModule, SoftwareModule, UsageModule, OrderingModule, CatalogModule, CatalogBootstrapModule, BlogModule, AnalyticsModule, ComplianceModule, DomeModule] })
+@Module({
+    imports: [
+        AppConfigModule,
+        VersionModule,
+        ContactUsModule,
+        StatsModule,
+        CartModule,
+        PaymentModule,
+        PortalModule,
+        FeedbackModule,
+        FilesModule,
+        AuthModule,
+        LoginModule,
+        IdpModule,
+        LoggingModule,
+        MongoPersistenceModule,
+        FeaturesModule,
+        HealthModule,
+        MetricsModule,
+        DocumentModule,
+        RevenueModule,
+        SearchModule,
+        InvoicingModule,
+        QuoteModule,
+        InventoryModule,
+        AccountModule,
+        BillingModule,
+        PartyModule,
+        ResourceModule,
+        ServiceModule,
+        ChargingModule,
+        SoftwareModule,
+        UsageModule,
+        OrderingModule,
+        CatalogModule,
+        CatalogBootstrapModule,
+        BlogModule,
+        CredentialConfigsModule,
+        PolicyTemplatesModule,
+        AnalyticsModule,
+        ComplianceModule,
+        DomeModule
+    ]
+})
 export class AppModule {}

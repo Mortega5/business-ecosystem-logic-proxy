@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { Request } from 'express';
 import { BadGatewayError } from '../../common/domain-error';
 import { AppConfigService } from '../../config/app-config.service';
@@ -8,8 +9,15 @@ import { SellerParties } from '../seller-parties';
 import { TmfProxy } from '../tmf-proxy';
 import { isRecord } from '../related-party';
 import { parseJson, Specifications, type SpecificationApi, type Undo } from '../specification/specifications';
-import type { UpstreamUser } from '../upstream-headers';
-import { SUPPORT_SPECIFICATION, SUPPORT_SPECIFICATION_NAME, SUPPORT_SPECIFICATION_TYPE, validateDeploymentDefinition } from './software-rules';
+import { DeploymentSchemas } from './deployment-schemas';
+import {
+    reconcileSupportCharacteristics,
+    SUPPORT_SPECIFICATION,
+    SUPPORT_SPECIFICATION_NAME,
+    SUPPORT_SPECIFICATION_TYPE,
+    validateDeploymentDefinition
+} from './software-rules';
+import { requireUser } from '../../auth/access/current-user';
 
 const AVAILABLE = { resourceStatus: 'available', usageState: 'active' };
 const SUSPENDED = { resourceStatus: 'suspended', usageState: 'idle' };
@@ -25,6 +33,7 @@ const supportPackageOf = (specification: Record<string, unknown>): string | unde
  * take it back when they fail, and when they cannot the client is told what is left.
  */
 export class SoftwareSpecifications extends Specifications {
+    private readonly log = new Logger(SoftwareSpecifications.name);
     private supportSpecification: Promise<string> | undefined;
 
     /** `defaults` knows the support package spec that the start-up found; without it, or until it does, the spec is looked for. */
@@ -34,21 +43,31 @@ export class SoftwareSpecifications extends Specifications {
         config: AppConfigService,
         sellers: SellerParties,
         api: SpecificationApi,
+        private readonly schemas: DeploymentSchemas,
         private readonly defaults?: CatalogDefaults
     ) {
         super(proxy, owned, config, sellers, api);
     }
 
-    protected override validate(specification: Record<string, unknown>): void {
-        validateDeploymentDefinition(specification);
+    protected override async validate(specification: Record<string, unknown>): Promise<void> {
+        const deployment = validateDeploymentDefinition(specification);
+        if (deployment !== undefined) {
+            await this.schemas.check(deployment);
+        }
     }
 
-    protected override async beforeCreate(req: Request, specification: Record<string, unknown>): Promise<Undo | undefined> {
+    protected override async beforeCreate(
+        req: Request,
+        specification: Record<string, unknown>
+    ): Promise<Undo | undefined> {
         if (specification['@type'] !== 'SoftwareSpecification') {
             return undefined;
         }
         const [seller] = specification['relatedParty'] as Record<string, unknown>[];
-        const [owner] = this.sellers.of(seller as Record<string, unknown>, (req as Request & { user: UpstreamUser }).user);
+        const [owner] = this.sellers.of(
+            seller as Record<string, unknown>,
+            requireUser(req)
+        );
         const supportPackage = (supportSpecificationId: string): Record<string, unknown> => ({
             name: `Software Support Package for ${String(specification['name'])}`,
             '@type': 'SoftwareSupportPackage',
@@ -63,13 +82,25 @@ export class SoftwareSpecifications extends Specifications {
         const wasKnown = (this.defaults?.supportPackageSpecId ?? '') !== '';
         let created: Record<string, unknown>;
         try {
-            created = await this.call(req, 'POST', '/resource', supportPackage(await this.supportSpecificationId(req)), failure);
+            created = await this.call(
+                req,
+                'POST',
+                '/resource',
+                supportPackage(await this.supportSpecificationId(req)),
+                failure
+            );
         } catch (error) {
             // The spec that the start-up found was removed afterwards: it is forgotten, and found or made again, once
             if (!wasKnown || !(await this.forgetSupportSpecificationIfGone(req))) {
                 throw error;
             }
-            created = await this.call(req, 'POST', '/resource', supportPackage(await this.supportSpecificationId(req)), failure);
+            created = await this.call(
+                req,
+                'POST',
+                '/resource',
+                supportPackage(await this.supportSpecificationId(req)),
+                failure
+            );
         }
         const packageId = created['id'];
         if (typeof packageId !== 'string') {
@@ -90,9 +121,13 @@ export class SoftwareSpecifications extends Specifications {
     protected override prepareUpdate(
         current: Record<string, unknown>,
         changes: Record<string, unknown>
-    ): { changes: Record<string, unknown>; after?: (req: Request) => Promise<void> } {
+    ): { changes: Record<string, unknown>, after?: (req: Request) => Promise<void> } {
         const packageId = supportPackageOf(current);
-        if (current['@type'] !== 'SoftwareSpecification' || !changes['resourceCharacteristic'] || packageId === undefined) {
+        if (
+            current['@type'] !== 'SoftwareSpecification' ||
+            !changes['resourceCharacteristic'] ||
+            packageId === undefined
+        ) {
             return { changes };
         }
         const { resourceCharacteristic, ...rest } = changes;
@@ -116,7 +151,13 @@ export class SoftwareSpecifications extends Specifications {
             return undefined;
         }
         const path = `/resource/${encodeURIComponent(packageId)}`;
-        await this.call(req, 'PATCH', path, SUSPENDED, 'It was impossible to retire the linked software support package');
+        await this.call(
+            req,
+            'PATCH',
+            path,
+            SUSPENDED,
+            'It was impossible to retire the linked software support package'
+        );
         return async () => {
             try {
                 await this.call(req, 'PATCH', path, AVAILABLE, '');
@@ -141,26 +182,73 @@ export class SoftwareSpecifications extends Specifications {
 
     private async findOrCreateSupportSpecification(req: Request): Promise<string> {
         const search = `?${new URLSearchParams({ '@type': SUPPORT_SPECIFICATION_TYPE, name: SUPPORT_SPECIFICATION_NAME, limit: '100' }).toString()}`;
-        const response = await this.proxy.send(req, { upstream: this.api.upstream, path: '/resourceSpecification', method: 'GET', search });
+        const response = await this.proxy.send(req, {
+            upstream: this.api.upstream,
+            path: '/resourceSpecification',
+            method: 'GET',
+            search
+        });
         if (response.status >= 400) {
             throw new BadGatewayError('It was impossible to check if the software support package spec already exists');
         }
         const found = parseJson(response.body);
         const existing = Array.isArray(found)
             ? (found as unknown[]).find(
-                  (item) => isRecord(item) && item['name'] === SUPPORT_SPECIFICATION_NAME && item['@type'] === SUPPORT_SPECIFICATION_TYPE && typeof item['id'] === 'string'
+                  (item) =>
+                      isRecord(item) &&
+                      item['name'] === SUPPORT_SPECIFICATION_NAME &&
+                      item['@type'] === SUPPORT_SPECIFICATION_TYPE &&
+                      typeof item['id'] === 'string'
               )
             : undefined;
         if (isRecord(existing)) {
-            this.defaults?.setSupportPackageSpecId(existing['id'] as string);
+            if (await this.bringUpToDate(req, existing)) {
+                this.defaults?.setSupportPackageSpecId(existing['id'] as string);
+            }
             return existing['id'] as string;
         }
-        const created = await this.call(req, 'POST', '/resourceSpecification', SUPPORT_SPECIFICATION, 'It was impossible to create the software support package spec');
+        const created = await this.call(
+            req,
+            'POST',
+            '/resourceSpecification',
+            SUPPORT_SPECIFICATION,
+            'It was impossible to create the software support package spec'
+        );
         if (typeof created['id'] !== 'string') {
             throw new BadGatewayError('It was impossible to create the software support package spec');
         }
         this.defaults?.setSupportPackageSpecId(created['id']);
         return created['id'];
+    }
+
+    /**
+     * Gives a support package spec that was made before the current characteristics the ones it lacks. The packages refer to the spec by its
+     * id, so when the API does not take the change they can still be made: it is logged, and since the spec is not remembered it is tried
+     * again the next time it is looked for. Says whether the spec has all of them.
+     */
+    private async bringUpToDate(req: Request, existing: Record<string, unknown>): Promise<boolean> {
+        const id = existing['id'] as string;
+        const merged = reconcileSupportCharacteristics(existing['resourceSpecCharacteristic']);
+        if (merged === undefined) {
+            return true;
+        }
+        try {
+            await this.call(
+                req,
+                'PATCH',
+                `/resourceSpecification/${encodeURIComponent(id)}`,
+                { resourceSpecCharacteristic: merged },
+                'The support package spec could not be updated'
+            );
+            this.log.debug(`The characteristics of the support package spec ${id} were brought up to date`);
+            return true;
+        } catch (error) {
+            this.log.warn(
+                { err: error, specId: id },
+                'The support package spec could not be brought up to date: it is used as it is'
+            );
+            return false;
+        }
     }
 
     /** Forgets the support package spec that is known when it is not in the API any more; says whether it did. */
@@ -169,7 +257,12 @@ export class SoftwareSpecifications extends Specifications {
         if (known === '') {
             return false;
         }
-        const response = await this.proxy.send(req, { upstream: this.api.upstream, path: `/resourceSpecification/${encodeURIComponent(known)}`, method: 'GET', search: '' });
+        const response = await this.proxy.send(req, {
+            upstream: this.api.upstream,
+            path: `/resourceSpecification/${encodeURIComponent(known)}`,
+            method: 'GET',
+            search: ''
+        });
         if (response.status !== 404) {
             return false;
         }
@@ -178,7 +271,13 @@ export class SoftwareSpecifications extends Specifications {
     }
 
     /** A request of the proxy itself to the API, as the caller; it fails with what could not be done when the API does not answer well. */
-    private async call(req: Request, method: string, path: string, body: unknown, failure: string): Promise<Record<string, unknown>> {
+    private async call(
+        req: Request,
+        method: string,
+        path: string,
+        body: unknown,
+        failure: string
+    ): Promise<Record<string, unknown>> {
         const response = await this.proxy.send(req, {
             upstream: this.api.upstream,
             path,
