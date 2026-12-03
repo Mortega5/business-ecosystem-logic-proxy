@@ -212,7 +212,10 @@ describe('/policyTemplates', () => {
                 { name: 'A', odrl: { ...POLICY, x: '{{lower}}' }, placeholders: [] },
                 { name: 'A', odrl: { ...POLICY, x: '{{ A }}' }, placeholders: [{ ...TARGET, key: 'A' }] },
                 { name: 'A', odrl: WITH_TOKEN, placeholders: [TARGET, { ...MAX, type: 'object' }] },
-                { name: 'A', odrl: WITH_TOKEN, placeholders: [TARGET, { ...MAX, name: '' }] }
+                { name: 'A', odrl: WITH_TOKEN, placeholders: [TARGET, { ...MAX, name: '' }] },
+                { name: 'A', odrl: WITH_TOKEN, placeholders: [TARGET, { ...MAX, options: ['1', 'many'] }] },
+                { name: 'A', odrl: WITH_TOKEN, placeholders: [TARGET, { ...MAX, type: 'boolean', options: ['true', 'yes'] }] },
+                { name: 'A', odrl: WITH_TOKEN, placeholders: [TARGET, { ...MAX, type: 'xsd:date', options: ['2026-12-03', '03/12/2026'] }] }
             ]) {
                 expect((await call('POST', '', LOGGED_IN, body)).status, JSON.stringify(body)).toBe(400);
             }

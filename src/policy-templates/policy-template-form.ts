@@ -28,24 +28,61 @@ export const PLACEHOLDER_KEY = /^[A-Z_][A-Z0-9_]*$/;
 export const PLACEHOLDER_TYPES = ['string', 'number', 'boolean', 'xsd:date'] as const;
 export type PlaceholderType = (typeof PLACEHOLDER_TYPES)[number];
 
+/** Whether a value can stand for a placeholder of this type: a number that is one, `true` or `false`, a real date as `YYYY-MM-DD`, any text. */
+export const fitsType = (type: PlaceholderType, value: string): boolean => {
+    switch (type) {
+        case 'number':
+            return value !== '' && Number.isFinite(Number(value));
+        case 'boolean':
+            return value === 'true' || value === 'false';
+        case 'xsd:date':
+            return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+        default:
+            return true;
+    }
+};
+
 /** A value the seller describes so that whoever uses the template is asked for it: the PAP's `TemplatePlaceholder`. */
-const placeholder = z.object({
-    key: z.string().trim().regex(PLACEHOLDER_KEY, 'a placeholder key is made of A-Z, 0-9 and _, and does not start with a digit'),
-    name: z.string().trim().min(1).max(100),
-    description: z.string().trim().max(500).optional().transform((text) => text || undefined),
-    type: z.enum(PLACEHOLDER_TYPES),
-    /** What the value can be: turns the input into a choice. */
-    options: z
-        .array(z.string().trim().min(1).max(200))
-        .max(100)
-        .optional()
-        .transform((list) => (list?.length ? list : undefined))
-});
+const placeholder = z
+    .object({
+        key: z
+            .string()
+            .trim()
+            .regex(PLACEHOLDER_KEY, 'a placeholder key is made of A-Z, 0-9 and _, and does not start with a digit'),
+        name: z.string().trim().min(1).max(100),
+        description: z
+            .string()
+            .trim()
+            .max(500)
+            .optional()
+            .transform((text) => text || undefined),
+        type: z.enum(PLACEHOLDER_TYPES),
+        /** What the value can be: turns the input into a choice. */
+        options: z
+            .array(z.string().trim().min(1).max(200))
+            .max(100)
+            .optional()
+            .transform((list) => (list?.length ? list : undefined))
+    })
+    // What a value can be has to be a value of the type: otherwise choosing it would give a policy that says something else
+    .superRefine((one, ctx) => {
+        (one.options ?? []).forEach((option, index) => {
+            if (!fitsType(one.type, option)) {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['options', index],
+                    message: `${option} is not valid as ${one.type}`
+                });
+            }
+        });
+    });
 
 export type Placeholder = z.infer<typeof placeholder>;
 
 /** The `{{KEY}}` tokens that are in a text, each once and in the order they appear. What is between the braces is taken as it is written. */
-export const tokensOf = (text: string): string[] => [...new Set([...text.matchAll(/\{\{([^{}]*)\}\}/g)].map((token) => token[1] ?? ''))];
+export const tokensOf = (text: string): string[] => [
+    ...new Set([...text.matchAll(/\{\{([^{}]*)\}\}/g)].map((token) => token[1] ?? ''))
+];
 
 /** What is sent to make or to replace a template: the same, since a template is replaced whole. `appliesTo` left out or empty means all the uses. */
 export const policyTemplateForm = z
@@ -53,7 +90,12 @@ export const policyTemplateForm = z
         ...templateFormShape,
         odrl,
         /** Hand-written text with the same tokens, as the PAP has it. Kept if it comes; nothing asks for it or reads it. */
-        naturalLanguage: z.string().trim().max(1000).optional().transform((text) => text || undefined),
+        naturalLanguage: z
+            .string()
+            .trim()
+            .max(1000)
+            .optional()
+            .transform((text) => text || undefined),
         placeholders: z.array(placeholder).max(50).default([]),
         appliesTo: z
             .array(z.enum(POLICY_USES))
@@ -65,20 +107,36 @@ export const policyTemplateForm = z
         const defined = form.placeholders.map((one) => one.key);
         defined.forEach((key, index) => {
             if (defined.indexOf(key) !== index) {
-                ctx.addIssue({ code: 'custom', path: ['placeholders', index, 'key'], message: `placeholder ${key} is defined more than once` });
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['placeholders', index, 'key'],
+                    message: `placeholder ${key} is defined more than once`
+                });
             }
         });
         const used = tokensOf(JSON.stringify(form.odrl));
         for (const token of used) {
             if (!PLACEHOLDER_KEY.test(token)) {
-                ctx.addIssue({ code: 'custom', path: ['odrl'], message: `{{${token}}} is not a valid placeholder (use A-Z, 0-9 and _)` });
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['odrl'],
+                    message: `{{${token}}} is not a valid placeholder (use A-Z, 0-9 and _)`
+                });
             } else if (!defined.includes(token)) {
-                ctx.addIssue({ code: 'custom', path: ['odrl'], message: `{{${token}}} is in the policy but is not defined as a placeholder` });
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['odrl'],
+                    message: `{{${token}}} is in the policy but is not defined as a placeholder`
+                });
             }
         }
         defined.forEach((key, index) => {
             if (!used.includes(key)) {
-                ctx.addIssue({ code: 'custom', path: ['placeholders', index, 'key'], message: `placeholder ${key} has no {{${key}}} in the policy` });
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['placeholders', index, 'key'],
+                    message: `placeholder ${key} has no {{${key}}} in the policy`
+                });
             }
         });
     });
