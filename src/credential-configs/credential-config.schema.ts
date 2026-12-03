@@ -20,6 +20,14 @@ export class CredentialConfig extends TemplateRecord {
      */
     @Prop({ type: String, default: '' })
     credentialsType!: string;
+
+    /** Loaded from the configuration: the API does not change or remove it. Starts as `false`. */
+    @Prop({ type: Boolean, default: false })
+    readOnly!: boolean;
+
+    /** The administrator's switch of a template of the platform. The ones of a user are always `true`. */
+    @Prop({ type: Boolean, default: true })
+    enabled!: boolean;
 }
 
 export const CredentialConfigSchema = SchemaFactory.createForClass(CredentialConfig);

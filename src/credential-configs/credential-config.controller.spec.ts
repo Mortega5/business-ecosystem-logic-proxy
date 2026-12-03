@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NotFoundError } from '../common/domain-error';
 import { REQUIRED_FEATURE } from '../features/require-feature';
 import { Page } from '../persistence/page';
+import type { AppConfigService } from '../config/app-config.service';
 import { CredentialConfigController } from './credential-config.controller';
 import type { CredentialConfigService } from './credential-config.service';
 
@@ -16,9 +17,11 @@ const setup = () => {
         replace: vi.fn().mockResolvedValue({ id: 'x' }),
         remove: vi.fn().mockResolvedValue(undefined)
     };
-    return { templates, controller: new CredentialConfigController(templates as unknown as CredentialConfigService) };
+    return { templates, controller: new CredentialConfigController(templates as unknown as CredentialConfigService, {
+            auth: { roles: { admin: 'admin' } }
+        } as unknown as AppConfigService) };
 };
-const as = (id: string): Request => ({ user: { id } }) as unknown as Request;
+const as = (id: string): Request => ({ user: { id, roles: [] } }) as unknown as Request;
 const json = (value: unknown): string => JSON.stringify(value);
 
 describe('CredentialConfigController', () => {
@@ -30,10 +33,10 @@ describe('CredentialConfigController', () => {
         await controller.get(as('org-acme'), 'abc');
         await controller.remove(as('u-ana'), 'abc');
 
-        expect(templates.list).toHaveBeenCalledWith('org-acme', expect.anything());
-        expect(templates.types).toHaveBeenCalledWith('org-acme');
-        expect(templates.get).toHaveBeenCalledWith('org-acme', 'abc');
-        expect(templates.remove).toHaveBeenCalledWith('u-ana', 'abc');
+        expect(templates.list).toHaveBeenCalledWith({ ownerId: 'org-acme', admin: false }, expect.anything());
+        expect(templates.types).toHaveBeenCalledWith({ ownerId: 'org-acme', admin: false });
+        expect(templates.get).toHaveBeenCalledWith({ ownerId: 'org-acme', admin: false }, 'abc');
+        expect(templates.remove).toHaveBeenCalledWith({ ownerId: 'u-ana', admin: false }, 'abc');
     });
 
     it('lists one page: the items and how many there are in all, which the interceptor sends as X-Total-Count', async () => {
@@ -51,7 +54,7 @@ describe('CredentialConfigController', () => {
 
         await controller.list(as('org-acme'), {});
 
-        expect(templates.list).toHaveBeenCalledWith('org-acme', {
+        expect(templates.list).toHaveBeenCalledWith({ ownerId: 'org-acme', admin: false }, {
             limit: 20,
             offset: 0,
             sort: { field: 'updatedAt', direction: 'desc' }
@@ -69,7 +72,7 @@ describe('CredentialConfigController', () => {
             other: 'x'
         });
 
-        expect(templates.list).toHaveBeenCalledWith('org-acme', {
+        expect(templates.list).toHaveBeenCalledWith({ ownerId: 'org-acme', admin: false }, {
             limit: 50,
             offset: 100,
             sort: { field: 'credentialsType', direction: 'desc' },
@@ -112,8 +115,8 @@ describe('CredentialConfigController', () => {
         );
         await controller.replace(as('org-acme'), 'abc', json({ name: 'B', description: ' d ', config }));
 
-        expect(templates.create).toHaveBeenCalledWith('org-acme', { name: 'Operator', config });
-        expect(templates.replace).toHaveBeenCalledWith('org-acme', 'abc', { name: 'B', description: 'd', config });
+        expect(templates.create).toHaveBeenCalledWith({ ownerId: 'org-acme', admin: false }, { name: 'Operator', config });
+        expect(templates.replace).toHaveBeenCalledWith({ ownerId: 'org-acme', admin: false }, 'abc', { name: 'B', description: 'd', config });
     });
 
     it('refuses with a 400 what is not valid, and does not call the service', async () => {
@@ -173,7 +176,7 @@ describe('CredentialConfigController', () => {
 
         await controller.create(as('org-acme'), json({ name: 'A', config }));
 
-        expect(templates.create).toHaveBeenCalledWith('org-acme', { name: 'A', config });
+        expect(templates.create).toHaveBeenCalledWith({ ownerId: 'org-acme', admin: false }, { name: 'A', config });
     });
 
     it('is at /credentialConfigs and only while the feature is on', () => {

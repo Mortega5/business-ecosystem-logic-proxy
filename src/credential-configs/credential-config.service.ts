@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Filter } from '../persistence/repository';
-import { TemplateService } from '../templates/template.service';
+import { SYSTEM_OWNER } from '../templates/system-owner';
+import { TemplateService, type Acting } from '../templates/template.service';
 import {
     credentialTypeOf,
     viewOf,
@@ -23,7 +24,7 @@ export class CredentialConfigService extends TemplateService<
     CredentialConfigListQuery
 > {
     constructor(kept: CredentialConfigRepository) {
-        super(kept, 'Credential configuration');
+        super(kept, 'Credential configuration', SYSTEM_OWNER);
     }
 
     protected viewOf = viewOf;
@@ -36,9 +37,12 @@ export class CredentialConfigService extends TemplateService<
         return query.credentialsType === undefined ? {} : { credentialsType: query.credentialsType };
     }
 
-    /** The kinds of credential that the templates of the owner have, once each and without the empty one: what the list can be filtered by. */
-    async types(ownerId: string): Promise<string[]> {
-        return (await this.kept.distinct('credentialsType', { ownerId }))
+    /**
+     * The kinds of credential that the templates the caller sees have, once each and without the empty one: what the list can be filtered by.
+     * Theirs and the platform's that are on (an administrator sees the kinds of the ones that are off too).
+     */
+    async types(acting: Acting): Promise<string[]> {
+        return (await this.kept.distinct('credentialsType', this.visibleFilter(acting) as Filter<CredentialConfig>))
             .filter((type) => type !== '')
             .toSorted((a, b) => a.localeCompare(b, 'en', { sensitivity: 'accent' }));
     }

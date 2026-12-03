@@ -75,7 +75,7 @@ export abstract class TemplateService<
         const page = await this.kept.page(
             {
                 ...this.ownerFilter(caller, query.scope),
-                ...this.enabledFilter(caller, query),
+                ...this.enabledFilter(caller, query.enabled),
                 ...this.filterOf(query)
             } as Filter<Doc>,
             {
@@ -177,14 +177,19 @@ export abstract class TemplateService<
         return { ownerId: scope === 'platform' ? this.platformOwner : [caller.ownerId, this.platformOwner] };
     }
     /** Only what is enabled, for everybody but an administrator, who sees it all unless they ask (the pickers do). Their own are always enabled. */
-    private enabledFilter(caller: TemplateCaller, query: Query): Record<string, unknown> {
+    private enabledFilter(caller: TemplateCaller, enabled?: boolean): Record<string, unknown> {
         if (this.platformOwner === undefined) {
             return {};
         }
         if (!caller.admin) {
             return { enabled: true };
         }
-        return query.enabled === undefined ? {} : { enabled: query.enabled };
+        return enabled === undefined ? {} : { enabled };
+    }
+    /** What a kind reads across the templates the caller sees (for a query of its own, such as the kinds it has): their owners, and what is enabled for them. */
+    protected visibleFilter(acting: Acting): Record<string, unknown> {
+        const caller = callerOf(acting);
+        return { ...this.ownerFilter(caller), ...this.enabledFilter(caller) };
     }
     /** What the caller can see by its id: theirs, and the platform's that is enabled (an administrator sees it all). Anything else is a 404. */
     private async visible(caller: TemplateCaller, id: string): Promise<Doc> {

@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { pageQuery } from '../common/paging/page-query';
-import { baseViewOf, templateFormShape, type TemplateView } from '../templates/template-form';
+import {
+    baseViewOf,
+    templateEnabledFilter,
+    templateFormShape,
+    templateScopeFilter,
+    templateSearchFilter,
+    type TemplateView
+} from '../templates/template-form';
 import { SORT_FIELDS, type CredentialConfig } from './credential-config.schema';
 
 /** The configuration is kept as it is sent, so it has a size of its own. */
@@ -43,7 +50,12 @@ export type CredentialConfigForm = z.infer<typeof credentialConfigForm>;
 export const credentialConfigListQuery = pageQuery({
     sortFields: SORT_FIELDS,
     defaultSort: '-updatedAt',
-    filters: { credentialsType: z.string().max(MAX_CREDENTIALS_TYPE).optional() }
+    filters: {
+        credentialsType: z.string().max(MAX_CREDENTIALS_TYPE).optional(),
+        ...templateSearchFilter,
+        ...templateEnabledFilter,
+        ...templateScopeFilter
+    }
 });
 
 export type CredentialConfigListQuery = z.infer<typeof credentialConfigListQuery>;

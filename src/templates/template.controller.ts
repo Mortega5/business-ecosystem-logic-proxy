@@ -1,12 +1,13 @@
-import { All, Body, Delete, Get, HttpCode, Param, Post, Put, Query, Req } from '@nestjs/common';
+import { All, Body, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { ForbiddenError, NotFoundError } from '../common/domain-error';
 import { hasRole } from '../auth/access/roles';
 import type { AppConfigService } from '../config/app-config.service';
 import { SYSTEM_OWNER } from './system-owner';
 import type { Acting } from './template.service';
 import type { Page } from '../persistence/page';
+import { AdministratorGuard } from '../tmf/administrator.guard';
 import { JsonObjectBodyPipe } from '../tmf/json-body.pipe';
 import { parseRequest } from '../tmf/schemas/parse';
 import { requireUser } from '../auth/access/current-user';
@@ -28,12 +29,17 @@ export interface TemplateOperations<Form, ListQuery, View> {
     list(acting: Acting, query: ListQuery): Promise<Page<View>>;
     get(acting: Acting, id: string): Promise<View>;
     create(acting: Acting, form: Form): Promise<View>;
+    createForPlatform(acting: Acting, form: Form): Promise<View>;
+    setEnabled(acting: Acting, id: string, enabled: boolean): Promise<View>;
     replace(acting: Acting, id: string, form: Form): Promise<View>;
     remove(acting: Acting, id: string): Promise<void>;
 }
 
+/** What switches a template of the platform on or off. */
+const enabledForm = z.object({ enabled: z.boolean() });
+
 /**
- * The routes that every kind of template has, the same for all: a page of the list, one template, make, replace whole and remove. The
+ * The routes that every kind of template has, the same for all: a page of the list, one template, make, replace whole and remove, and for the platform's templates make one and switch one. The
  * template is private to its owner. A kind extends this, names its route and feature with `@Controller` and `@RequireFeature`, and says
  * how a form and a list query look; what it adds (a route of its own) goes in its class, so it comes before `:id` and not after it.
  * It also puts `@UseInterceptors(BodyTextInterceptor, PageHeaderInterceptor)` on its class, which is what reads the body as text
@@ -81,6 +87,28 @@ export abstract class TemplateController<Form, ListQuery, View> {
     @HttpCode(204)
     remove(@Req() req: Request, @Param('id') id: string): Promise<void> {
         return this.templates.remove(this.actingOf(req), id);
+    }
+
+    /**
+     * Makes a template of the platform (the same body as to make one of one's own): only an administrator, and the guard answers before the
+     * body is read. It is a route of its own so that what an administrator may do is not decided by a field of the body.
+     */
+    @Post('platform')
+    @HttpCode(201)
+    @UseGuards(AdministratorGuard)
+    async createForPlatform(@Req() req: Request, @Body(JsonObjectBodyPipe) body: string): Promise<View> {
+        return this.templates.createForPlatform(
+            this.actingOf(req),
+            parseRequest(this.formSchema, JSON.parse(body), 'Validation failed') as Form
+        );
+    }
+
+    /** Switches a template of the platform on or off for everybody; only an administrator (the guard answers before the body is read). */
+    @Patch(':id/enabled')
+    @UseGuards(AdministratorGuard)
+    async setEnabled(@Req() req: Request, @Param('id') id: string, @Body(JsonObjectBodyPipe) body: string): Promise<View> {
+        const { enabled } = parseRequest(enabledForm, JSON.parse(body), 'Validation failed');
+        return this.templates.setEnabled(this.actingOf(req), id, enabled);
     }
 
     // Nothing else is under the route of the kind

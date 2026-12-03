@@ -76,7 +76,7 @@ const VALUE: AppConfig = {
     compliance: { enabled: true, serverUrl: '', timeoutMs: 120000, maxFiles: 20, maxFileMb: 20, fileOrigins: [] },
     datasets: { enabled: false },
     apiAccess: { enabled: false },
-    credentialTemplates: { enabled: false },
+    credentialTemplates: { enabled: false, defaults: {} },
     policyTemplates: { enabled: false, defaults: {} },
     blueprints: { enabled: true },
     software: { enabled: true },

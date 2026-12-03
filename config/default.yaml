@@ -123,6 +123,8 @@ apiAccess:
 
 credentialTemplates:
   enabled: false
+  # The credential configurations that the platform ships (visible to every user, read-only), by key. None by default.
+  defaults: {}
 
 policyTemplates:
   enabled: false

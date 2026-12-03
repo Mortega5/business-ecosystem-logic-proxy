@@ -2,7 +2,8 @@ import { Controller, Get, Req, UseInterceptors } from '@nestjs/common';
 import type { Request } from 'express';
 import { PageHeaderInterceptor } from '../common/paging/page-header.interceptor';
 import { RequireFeature } from '../features/require-feature';
-import { ownerOf, TemplateController } from '../templates/template.controller';
+import { TemplateController } from '../templates/template.controller';
+import { AppConfigService } from '../config/app-config.service';
 import { BodyTextInterceptor } from '../tmf/body-text.interceptor';
 import {
     credentialConfigForm,
@@ -28,13 +29,16 @@ export class CredentialConfigController extends TemplateController<
     protected readonly formSchema = credentialConfigForm;
     protected readonly listQuerySchema = credentialConfigListQuery;
 
-    constructor(private readonly credentialConfigs: CredentialConfigService) {
-        super(credentialConfigs);
+    constructor(
+        private readonly credentialConfigs: CredentialConfigService,
+        config: AppConfigService
+    ) {
+        super(credentialConfigs, config);
     }
 
     /** The kinds of credential of the templates of the caller: what the list can be filtered by. It goes before `:id`, which would take it. */
     @Get('types')
     types(@Req() req: Request): Promise<string[]> {
-        return this.credentialConfigs.types(ownerOf(req));
+        return this.credentialConfigs.types(this.actingOf(req));
     }
 }

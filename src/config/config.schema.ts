@@ -349,7 +349,12 @@ export const ConfigSchema = z
         // What the portal can offer, as the starting value of the flags that an administrator switches from the portal
         datasets: z.object({ enabled: booleanLike }),
         apiAccess: z.object({ enabled: booleanLike }),
-        credentialTemplates: z.object({ enabled: booleanLike }),
+        credentialTemplates: z.object({
+            enabled: booleanLike,
+            // The credential configurations that the platform ships, by key; the same rules as the predefined policies' (checked at start-up
+            // by `CredentialConfigDefaultsService`). A configuration is read by every user: nothing secret goes in it
+            defaults: z.record(z.string().regex(/^[a-z0-9-]+$/, 'a key is made of a-z, 0-9 and -'), z.unknown()).default({})
+        }),
         policyTemplates: z.object({
             enabled: booleanLike,
             // The predefined policies that the platform ships, by key. What each one is checked as at start-up (`PolicyTemplateDefaultsService`); here
