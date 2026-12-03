@@ -13,6 +13,14 @@ export class PolicyTemplate extends TemplateRecord {
     @Prop({ type: String, required: true })
     policyJson!: string;
 
+    /** The values the policy asks for (`{{KEY}}` tokens in it), as they were described: kept as sent, checked when saved. */
+    @Prop({ type: [Object], default: [] })
+    placeholders!: Record<string, unknown>[];
+
+    /** Text with the same tokens, as the PAP's templates have it. Optional, and not used by the portal for now. */
+    @Prop({ type: String, default: '' })
+    naturalLanguage!: string;
+
     /** Which uses the policy is meant for (see `POLICY_USES`); empty means all of them. A hint for the pickers, not a rule. */
     @Prop({ type: [String], default: [] })
     appliesTo!: string[];

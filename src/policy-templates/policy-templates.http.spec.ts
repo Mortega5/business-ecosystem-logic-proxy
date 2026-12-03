@@ -52,7 +52,7 @@ const call = (
         ...(body === undefined ? {} : { body: JSON.stringify(body) })
     });
 const make = async (name = 'Read only', headers: Record<string, string> = LOGGED_IN): Promise<{ id: string }> =>
-    (await (await call('POST', '', headers, { name, policy: POLICY })).json()) as { id: string };
+    (await (await call('POST', '', headers, { name, odrl: POLICY })).json()) as { id: string };
 const names = async (query: string): Promise<string[]> =>
     ((await (await call('GET', query)).json()) as { name: string }[]).map((template) => template.name);
 
@@ -86,7 +86,7 @@ describe('/policyTemplates', () => {
                 method,
                 path,
                 LOGGED_IN,
-                method === 'POST' || method === 'PUT' ? { name: 'A', policy: POLICY } : undefined
+                method === 'POST' || method === 'PUT' ? { name: 'A', odrl: POLICY } : undefined
             );
             expect(res.status, `${method} ${path}`).toBe(404);
         }
@@ -109,7 +109,7 @@ describe('/policyTemplates', () => {
         const res = await call('POST', '', LOGGED_IN, {
             name: ' Read only ',
             description: 'Anyone can read',
-            policy: POLICY,
+            odrl: POLICY,
             ownerId: 'forged'
         });
         const body = (await res.json()) as Record<string, unknown>;
@@ -118,7 +118,7 @@ describe('/policyTemplates', () => {
         expect(body).toMatchObject({
             name: 'Read only',
             description: 'Anyone can read',
-            policy: POLICY,
+            odrl: POLICY,
             appliesTo: [],
             version: 1
         });
@@ -129,7 +129,7 @@ describe('/policyTemplates', () => {
     it('keeps the uses it is meant for, once each and in the order of the list of uses', async () => {
         const res = await call('POST', '', LOGGED_IN, {
             name: 'Dataset or API',
-            policy: POLICY,
+            odrl: POLICY,
             appliesTo: ['dataset', 'api', 'dataset']
         });
 
@@ -139,7 +139,7 @@ describe('/policyTemplates', () => {
     it('knows the uses of an authorization policy of a product and of the data space offer, and orders them as the list of uses does', async () => {
         const res = await call('POST', '', LOGGED_IN, {
             name: 'All the uses',
-            policy: POLICY,
+            odrl: POLICY,
             appliesTo: ['dsp-contract', 'authorization', 'dsp-access', 'dataset', 'api']
         });
 
@@ -156,28 +156,87 @@ describe('/policyTemplates', () => {
         for (const body of [
             {},
             { name: 'A' },
-            { name: 'A', policy: [] },
-            { name: 'A', policy: 'text' },
-            { name: 'A', policy: POLICY, appliesTo: ['somewhere'] },
-            { name: 'A', policy: POLICY, appliesTo: 'api' },
-            { name: '', policy: POLICY }
+            { name: 'A', odrl: [] },
+            { name: 'A', odrl: 'text' },
+            { name: 'A', odrl: POLICY, appliesTo: ['somewhere'] },
+            { name: 'A', odrl: POLICY, appliesTo: 'api' },
+            { name: '', odrl: POLICY }
         ]) {
             expect((await call('POST', '', LOGGED_IN, body)).status, JSON.stringify(body)).toBe(400);
         }
         await make('Read only');
 
-        expect((await call('POST', '', LOGGED_IN, { name: 'read ONLY', policy: POLICY })).status).toBe(409);
+        expect((await call('POST', '', LOGGED_IN, { name: 'read ONLY', odrl: POLICY })).status).toBe(409);
         expect(await kept.count()).toBe(1);
     });
 
     it('keeps a policy as it was sent, even one that is not ODRL', async () => {
         const odd = { 'odrl:uid': 'urn:uuid:1', nested: { $where: 'x', 'a.b': [1, { c: null }] } };
 
-        const { id } = (await (await call('POST', '', LOGGED_IN, { name: 'Odd', policy: odd })).json()) as {
+        const { id } = (await (await call('POST', '', LOGGED_IN, { name: 'Odd', odrl: odd })).json()) as {
             id: string
         };
 
-        expect(await (await call('GET', `/${id}`)).json()).toMatchObject({ policy: odd });
+        expect(await (await call('GET', `/${id}`)).json()).toMatchObject({ odrl: odd });
+    });
+
+    describe('placeholders', () => {
+        const WITH_TOKEN = { ...POLICY, 'odrl:uid': 'urn:{{TARGET_ID}}', 'odrl:limit': '{{MAX}}' };
+        const TARGET = { key: 'TARGET_ID', name: 'Target', type: 'string' };
+        const MAX = { key: 'MAX', name: 'Maximum', description: 'How many', type: 'number', options: ['1', '5'] };
+
+        it('keeps them as described, with the optional natural language, and gives them back', async () => {
+            const body = { name: 'Limited', odrl: WITH_TOKEN, placeholders: [TARGET, MAX], naturalLanguage: 'Up to {{MAX}}' };
+
+            const { id } = (await (await call('POST', '', LOGGED_IN, body)).json()) as { id: string };
+
+            expect(await (await call('GET', `/${id}`)).json()).toMatchObject({
+                odrl: WITH_TOKEN,
+                placeholders: [TARGET, MAX],
+                naturalLanguage: 'Up to {{MAX}}'
+            });
+        });
+
+        it('has none when none is sent, and a token is then a plain text only if there is none', async () => {
+            const { id } = await make();
+
+            expect(await (await call('GET', `/${id}`)).json()).toMatchObject({ placeholders: [] });
+        });
+
+        it('refuses a placeholder with no token in the policy, a token with no placeholder, a repeated key, a key or type that is not valid', async () => {
+            for (const body of [
+                { name: 'A', odrl: POLICY, placeholders: [TARGET] },
+                { name: 'A', odrl: WITH_TOKEN, placeholders: [TARGET] },
+                { name: 'A', odrl: WITH_TOKEN, placeholders: [TARGET, TARGET, MAX] },
+                { name: 'A', odrl: { ...POLICY, x: '{{lower}}' }, placeholders: [{ ...TARGET, key: 'lower' }] },
+                { name: 'A', odrl: { ...POLICY, x: '{{lower}}' }, placeholders: [] },
+                { name: 'A', odrl: { ...POLICY, x: '{{ A }}' }, placeholders: [{ ...TARGET, key: 'A' }] },
+                { name: 'A', odrl: WITH_TOKEN, placeholders: [TARGET, { ...MAX, type: 'object' }] },
+                { name: 'A', odrl: WITH_TOKEN, placeholders: [TARGET, { ...MAX, name: '' }] }
+            ]) {
+                expect((await call('POST', '', LOGGED_IN, body)).status, JSON.stringify(body)).toBe(400);
+            }
+            expect(await kept.count()).toBe(0);
+        });
+
+        it('takes the natural language away when a template is replaced without it', async () => {
+            const { id } = (await (
+                await call('POST', '', LOGGED_IN, { name: 'A', odrl: POLICY, naturalLanguage: 'Some text' })
+            ).json()) as { id: string };
+
+            await call('PUT', `/${id}`, LOGGED_IN, { name: 'A', odrl: POLICY });
+
+            expect(await (await call('GET', `/${id}`)).json()).not.toHaveProperty('naturalLanguage');
+        });
+
+        it('checks them when a template is replaced too', async () => {
+            const { id } = await make();
+
+            expect((await call('PUT', `/${id}`, LOGGED_IN, { name: 'A', odrl: POLICY, placeholders: [TARGET] })).status).toBe(400);
+            expect(
+                (await call('PUT', `/${id}`, LOGGED_IN, { name: 'A', odrl: WITH_TOKEN, placeholders: [TARGET, MAX] })).status
+            ).toBe(200);
+        });
     });
 
     it('lists, reads, replaces whole and removes the templates of the caller', async () => {
@@ -187,20 +246,20 @@ describe('/policyTemplates', () => {
         expect(await (await call('GET', `/${id}`)).json()).toMatchObject({
             id,
             name: 'Read only',
-            policy: POLICY,
+            odrl: POLICY,
             version: 1
         });
 
         const replaced = await call('PUT', `/${id}`, LOGGED_IN, {
             name: 'Read only 2',
-            policy: { '@type': 'odrl:Set' },
+            odrl: { '@type': 'odrl:Set' },
             appliesTo: ['api']
         });
         expect(replaced.status).toBe(200);
         expect(await replaced.json()).toMatchObject({
             id,
             name: 'Read only 2',
-            policy: { '@type': 'odrl:Set' },
+            odrl: { '@type': 'odrl:Set' },
             appliesTo: ['api'],
             version: 2
         });
@@ -244,7 +303,7 @@ describe('/policyTemplates', () => {
         const { id } = await make('Two');
 
         expect((await call('PUT', `/${id}`, LOGGED_IN, { name: 'Two' })).status).toBe(400);
-        expect((await call('PUT', `/${id}`, LOGGED_IN, { name: 'one', policy: POLICY })).status).toBe(409);
+        expect((await call('PUT', `/${id}`, LOGGED_IN, { name: 'one', odrl: POLICY })).status).toBe(409);
     });
 
     it('is private to its owner: another user, or the organisation they act for, gets a 404 and changes nothing', async () => {
@@ -252,7 +311,7 @@ describe('/policyTemplates', () => {
 
         for (const [method, body] of [
             ['GET', undefined],
-            ['PUT', { name: 'Mine', policy: POLICY }],
+            ['PUT', { name: 'Mine', odrl: POLICY }],
             ['DELETE', undefined]
         ] as const) {
             expect((await call(method, `/${id}`, AS_ORGANISATION, body)).status, method).toBe(404);

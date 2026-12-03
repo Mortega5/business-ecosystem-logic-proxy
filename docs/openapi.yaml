@@ -8016,7 +8016,7 @@ components:
           additionalProperties: true
     PolicyTemplate:
       type: object
-      required: [id, name, policy, appliesTo, version, createdAt, updatedAt]
+      required: [id, name, odrl, placeholders, appliesTo, version, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -8024,10 +8024,18 @@ components:
           type: string
         description:
           type: string
-        policy:
+        odrl:
           type: object
-          description: The ODRL policy, as it was sent. The proxy does not read it.
+          description: The ODRL policy, as it was sent. It may have `{{KEY}}` tokens, each one defined in `placeholders`.
           additionalProperties: true
+        naturalLanguage:
+          type: string
+          description: Optional text with the same tokens, as the PAP's templates have it. Not used by the portal for now.
+        placeholders:
+          type: array
+          description: The values the policy asks for, one for each `{{KEY}}` token in it.
+          items:
+            $ref: '#/components/schemas/PolicyTemplatePlaceholder'
         appliesTo:
           type: array
           description: Which uses the policy is meant for. Empty means all of them. It is a hint for the portal's pickers, not a rule.
@@ -8045,7 +8053,7 @@ components:
           format: date-time
     PolicyTemplateForm:
       type: object
-      required: [name, policy]
+      required: [name, odrl]
       description: |
         Texts are trimmed; an optional one that is empty is taken away. Fields that are not here are ignored.
       properties:
@@ -8056,16 +8064,50 @@ components:
         description:
           type: string
           maxLength: 500
-        policy:
+        odrl:
           type: object
-          description: A JSON object (not a list) of at most 100000 characters once written. Nothing else is asked of it.
+          description: |
+            A JSON object (not a list) of at most 100000 characters once written. Every `{{KEY}}` token in it (`KEY` matching `[A-Z_][A-Z0-9_]*`) has to be defined in `placeholders`, and every placeholder has to have its token.
           additionalProperties: true
+        naturalLanguage:
+          type: string
+          maxLength: 1000
+        placeholders:
+          type: array
+          description: Left out means none. A key is defined once.
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/PolicyTemplatePlaceholder'
         appliesTo:
           type: array
           description: The uses it is meant for, once each. Left out or empty means all of them.
           items:
             type: string
             enum: [api, dataset, authorization, dsp-access, dsp-contract]
+    PolicyTemplatePlaceholder:
+      type: object
+      required: [key, name, type]
+      description: A value that whoever uses the template is asked for, as the PAP's `TemplatePlaceholder`.
+      properties:
+        key:
+          type: string
+          pattern: '^[A-Z_][A-Z0-9_]*$'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        type:
+          type: string
+          enum: [string, number, boolean, 'xsd:date']
+        options:
+          type: array
+          description: What the value can be; the input becomes a choice.
+          maxItems: 100
+          items:
+            type: string
     BlogEntry:
       type: object
       required: [_id, title, contentType, tags, date, content]
