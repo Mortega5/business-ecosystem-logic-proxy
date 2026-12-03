@@ -21,6 +21,14 @@ export class PolicyTemplate extends TemplateRecord {
     @Prop({ type: String, default: '' })
     naturalLanguage!: string;
 
+    /** Loaded from the configuration: the API does not change or remove it. Starts as `false`. */
+    @Prop({ type: Boolean, default: false })
+    readOnly!: boolean;
+
+    /** The administrator's switch of a template of the platform. The ones of a user are always `true`. */
+    @Prop({ type: Boolean, default: true })
+    enabled!: boolean;
+
     /** Which uses the policy is meant for (see `POLICY_USES`); empty means all of them. A hint for the pickers, not a rule. */
     @Prop({ type: [String], default: [] })
     appliesTo!: string[];

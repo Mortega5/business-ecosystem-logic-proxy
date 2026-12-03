@@ -28,10 +28,20 @@ export interface TemplateListQuery<SortField extends string = string> {
     limit: number;
     /** Keeps only the templates whose name has this text, without regard to case. */
     q?: string | undefined;
+    /** Only the templates of the platform that are enabled, or those that are not: asked by an administrator (anybody else gets what is enabled). */
+    enabled?: boolean | undefined;
 }
 
 /** What a list can be searched by, in every kind that offers it: add it to the filters of the list query. */
 export const templateSearchFilter = { q: z.string().trim().max(MAX_NAME).optional() };
+
+/** For the kinds that have templates of the platform: `?enabled=true` or `?enabled=false`. */
+export const templateEnabledFilter = {
+    enabled: z
+        .enum(['true', 'false'])
+        .transform((value) => value === 'true')
+        .optional()
+};
 
 /** What the portal is given of any kind: never who owns it. */
 export interface TemplateView {

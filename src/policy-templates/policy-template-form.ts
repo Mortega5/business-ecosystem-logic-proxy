@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { pageQuery } from '../common/paging/page-query';
-import { baseViewOf, templateFormShape, templateSearchFilter, type TemplateView } from '../templates/template-form';
+import {
+    baseViewOf,
+    templateEnabledFilter,
+    templateFormShape,
+    templateSearchFilter,
+    type TemplateView
+} from '../templates/template-form';
+import type { PlatformView } from '../templates/template.service';
 import { SORT_FIELDS, type PolicyTemplate } from './policy-template.schema';
 
 /** The policy is kept as it is sent, so it has a size of its own. */
@@ -147,20 +154,21 @@ export type PolicyTemplateForm = z.infer<typeof policyTemplateForm>;
 export const policyTemplateListQuery = pageQuery({
     sortFields: SORT_FIELDS,
     defaultSort: '-updatedAt',
-    filters: templateSearchFilter
+    filters: { ...templateSearchFilter, ...templateEnabledFilter }
 });
 
 export type PolicyTemplateListQuery = z.infer<typeof policyTemplateListQuery>;
 
-/** What the portal is given: never who owns it. */
-export interface PolicyTemplateView extends TemplateView {
+/** What the portal is given: never who owns it, but whose it is (`scope`), whether the caller can change it and whether it is switched on. */
+export interface PolicyTemplateView extends TemplateView, PlatformView {
     odrl: Record<string, unknown>;
     naturalLanguage?: string;
     placeholders: Placeholder[];
     appliesTo: PolicyUse[];
 }
 
-export const viewOf = (kept: PolicyTemplate): PolicyTemplateView => ({
+/** The view of what a template holds: the service adds what is of the caller and of the platform (`PlatformView`). */
+export const viewOf = (kept: PolicyTemplate): Omit<PolicyTemplateView, keyof PlatformView> => ({
     ...baseViewOf(kept),
     odrl: JSON.parse(kept.policyJson) as Record<string, unknown>,
     ...(kept.naturalLanguage ? { naturalLanguage: kept.naturalLanguage } : {}),

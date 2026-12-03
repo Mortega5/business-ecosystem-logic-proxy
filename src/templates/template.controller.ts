@@ -1,22 +1,35 @@
 import { All, Body, Delete, Get, HttpCode, Param, Post, Put, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import type { z } from 'zod';
-import { NotFoundError } from '../common/domain-error';
+import { ForbiddenError, NotFoundError } from '../common/domain-error';
+import { hasRole } from '../auth/access/roles';
+import type { AppConfigService } from '../config/app-config.service';
+import { SYSTEM_OWNER } from './system-owner';
+import type { Acting } from './template.service';
 import type { Page } from '../persistence/page';
 import { JsonObjectBodyPipe } from '../tmf/json-body.pipe';
 import { parseRequest } from '../tmf/schemas/parse';
 import { requireUser } from '../auth/access/current-user';
 
-/** The owner of what a request makes or reads: who it acts as. The route is private, so the authentication has put the user there. */
-export const ownerOf = (req: Request): string => requireUser(req).id;
+/**
+ * The owner of what a request makes or reads: who it acts as. The route is private, so the authentication has put the user there. Nobody
+ * acts as the platform: an identity that is the owner of its templates is refused, whatever the way it got there.
+ */
+export const ownerOf = (req: Request): string => {
+    const id = requireUser(req).id;
+    if (id === SYSTEM_OWNER) {
+        throw new ForbiddenError('This identity cannot be used to manage templates');
+    }
+    return id;
+};
 
 /** What the controller asks of the service of its kind. */
 export interface TemplateOperations<Form, ListQuery, View> {
-    list(ownerId: string, query: ListQuery): Promise<Page<View>>;
-    get(ownerId: string, id: string): Promise<View>;
-    create(ownerId: string, form: Form): Promise<View>;
-    replace(ownerId: string, id: string, form: Form): Promise<View>;
-    remove(ownerId: string, id: string): Promise<void>;
+    list(acting: Acting, query: ListQuery): Promise<Page<View>>;
+    get(acting: Acting, id: string): Promise<View>;
+    create(acting: Acting, form: Form): Promise<View>;
+    replace(acting: Acting, id: string, form: Form): Promise<View>;
+    remove(acting: Acting, id: string): Promise<void>;
 }
 
 /**
@@ -30,34 +43,44 @@ export abstract class TemplateController<Form, ListQuery, View> {
     protected abstract readonly formSchema: z.ZodType<Form>;
     protected abstract readonly listQuerySchema: z.ZodType<ListQuery>;
 
-    protected constructor(protected readonly templates: TemplateOperations<Form, ListQuery, View>) {}
+    /** @param config Given by a kind that has templates of the platform, so that who is an administrator is known; without it nobody is. */
+    protected constructor(
+        protected readonly templates: TemplateOperations<Form, ListQuery, View>,
+        private readonly config?: AppConfigService
+    ) {}
+
+    /** Who makes the request: the identity it acts as and, for a kind with templates of the platform, whether it is an administrator. */
+    protected actingOf(req: Request): Acting {
+        const ownerId = ownerOf(req);
+        return this.config === undefined ? ownerId : { ownerId, admin: hasRole(requireUser(req).roles, this.config.auth.roles.admin) };
+    }
 
     /** One page, as `limit`, `offset`, `sort` and the filters of the kind ask; the interceptor puts how many there are in all in `X-Total-Count`. */
     @Get()
     async list(@Req() req: Request, @Query() query: Record<string, unknown>): Promise<Page<View>> {
-        return this.templates.list(ownerOf(req), parseRequest(this.listQuerySchema, query, 'Validation failed') as ListQuery);
+        return this.templates.list(this.actingOf(req), parseRequest(this.listQuerySchema, query, 'Validation failed') as ListQuery);
     }
 
     @Get(':id')
     get(@Req() req: Request, @Param('id') id: string): Promise<View> {
-        return this.templates.get(ownerOf(req), id);
+        return this.templates.get(this.actingOf(req), id);
     }
 
     @Post()
     @HttpCode(201)
     async create(@Req() req: Request, @Body(JsonObjectBodyPipe) body: string): Promise<View> {
-        return this.templates.create(ownerOf(req), parseRequest(this.formSchema, JSON.parse(body), 'Validation failed') as Form);
+        return this.templates.create(this.actingOf(req), parseRequest(this.formSchema, JSON.parse(body), 'Validation failed') as Form);
     }
 
     @Put(':id')
     async replace(@Req() req: Request, @Param('id') id: string, @Body(JsonObjectBodyPipe) body: string): Promise<View> {
-        return this.templates.replace(ownerOf(req), id, parseRequest(this.formSchema, JSON.parse(body), 'Validation failed') as Form);
+        return this.templates.replace(this.actingOf(req), id, parseRequest(this.formSchema, JSON.parse(body), 'Validation failed') as Form);
     }
 
     @Delete(':id')
     @HttpCode(204)
     remove(@Req() req: Request, @Param('id') id: string): Promise<void> {
-        return this.templates.remove(ownerOf(req), id);
+        return this.templates.remove(this.actingOf(req), id);
     }
 
     // Nothing else is under the route of the kind

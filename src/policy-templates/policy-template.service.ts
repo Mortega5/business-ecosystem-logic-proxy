@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { SYSTEM_OWNER } from '../templates/system-owner';
 import { TemplateService } from '../templates/template.service';
 import {
     viewOf,
@@ -18,7 +19,7 @@ export class PolicyTemplateService extends TemplateService<
     PolicyTemplateListQuery
 > {
     constructor(kept: PolicyTemplateRepository) {
-        super(kept, 'Predefined policy');
+        super(kept, 'Predefined policy', SYSTEM_OWNER);
     }
 
     protected viewOf = viewOf;
