@@ -237,6 +237,89 @@ describe.each(implementations)('repository contract (%s)', (_name, build) => {
         });
     });
 
+    describe('a list of values for a field', () => {
+        const seed = async (repository: Repository<CartItem>) => {
+            for (const [user, itemId, quantity] of [
+                ['ana', '1', 5],
+                ['bob', '2', 5],
+                ['carol', '3', 7],
+                ['ana', '4', 9]
+            ] as const) {
+                await repository.create({ user, itemId, quantity });
+            }
+        };
+        const page = { sort: { field: 'itemId' as const, direction: 'asc' as const }, offset: 0, limit: 10 };
+
+        it('means any of them, in find, findOne and count, and one value in the list is the same as that value', async () => {
+            const repository = build();
+            await seed(repository);
+
+            expect((await repository.find({ user: ['ana', 'bob'] })).map((item) => item.itemId).toSorted()).toEqual([
+                '1',
+                '2',
+                '4'
+            ]);
+            expect(await repository.count({ user: ['ana', 'carol'] })).toBe(3);
+            expect(await repository.findOne({ user: ['zed', 'carol'] })).toMatchObject({ itemId: '3' });
+            expect(await repository.find({ user: ['ana'] })).toEqual(await repository.find({ user: 'ana' }));
+        });
+
+        it('matches nothing when it is empty, whatever the operation', async () => {
+            const repository = build();
+            await seed(repository);
+
+            expect(await repository.find({ user: [] })).toEqual([]);
+            expect(await repository.count({ user: [] })).toBe(0);
+            expect(await repository.page({ user: [] }, page)).toMatchObject({ items: [], total: 0 });
+            expect(await repository.updateOne({ user: [] }, { quantity: 1 })).toBe(false);
+            expect(await repository.deleteMany({ user: [] })).toBe(0);
+            expect(await repository.find()).toHaveLength(4);
+        });
+
+        it('combines with the other fields of the filter, and with the search of a page, which counts what it returns', async () => {
+            const repository = build();
+            await seed(repository);
+
+            const found = await repository.page({ user: ['ana', 'bob'], quantity: 5 }, page);
+            expect(found.items.map((item) => item.itemId)).toEqual(['1', '2']);
+            expect(found.total).toBe(2);
+
+            const searched = await repository.page(
+                { user: ['ana', 'bob'] },
+                { ...page, limit: 1, contains: { field: 'itemId', text: '4' } }
+            );
+            expect(searched.items.map((item) => item.itemId)).toEqual(['4']);
+            expect(searched.total).toBe(1);
+
+            const second = await repository.page({ user: ['ana', 'bob', 'carol'] }, { ...page, offset: 3, limit: 2 });
+            expect(second.items.map((item) => item.itemId)).toEqual(['4']);
+            expect(second.total).toBe(4);
+        });
+
+        it('updates, deletes and gives the distinct values among what it matches', async () => {
+            const repository = build();
+            await seed(repository);
+
+            expect((await repository.distinct('quantity', { user: ['ana', 'bob'] })).toSorted()).toEqual([5, 9]);
+            expect(await repository.updateOne({ user: ['zed', 'bob'] }, { quantity: 1 })).toBe(true);
+            expect(await repository.findOne({ itemId: '2' })).toMatchObject({ quantity: 1 });
+            expect(await repository.deleteMany({ user: ['ana', 'carol'] })).toBe(3);
+            expect((await repository.find()).map((item) => item.user)).toEqual(['bob']);
+        });
+
+        it('is not a way to smuggle an operator in: every item has to be a plain value', async () => {
+            const repository = build();
+            await repository.create({ user: 'ana', itemId: '1', quantity: 2 });
+
+            for (const user of [[{ $ne: 'nobody' }], [['ana']], [undefined]]) {
+                const injected = { user } as unknown as { user: string[] };
+                await expect(repository.find(injected)).rejects.toThrow('plain value');
+                await expect(repository.deleteMany(injected)).rejects.toThrow('plain value');
+            }
+            expect(await repository.find()).toHaveLength(1);
+        });
+    });
+
     it('refuses query operators smuggled in as filter values', async () => {
         const repository = build();
         await repository.create({ user: 'ana', itemId: '1', quantity: 2 });

@@ -1,5 +1,5 @@
 import { Page, type PageRequest } from '../persistence/page';
-import { assertSafeFields, assertSafeFilter, Repository, type Filter } from '../persistence/repository';
+import { assertSafeFields, assertSafeFilter, isAnyOfFilter, Repository, type Filter } from '../persistence/repository';
 
 /** How two values of a field sort: numbers as numbers, texts without regard to case (as the collation of the Mongo repository does). */
 const compare = (a: unknown, b: unknown): number =>
@@ -13,7 +13,11 @@ export class InMemoryRepository<T extends object> extends Repository<T> {
 
     private matches(entity: T, filter: Filter<T>): boolean {
         assertSafeFilter(filter);
-        return Object.entries(filter).every(([name, value]) => (entity as Record<string, unknown>)[name] === value);
+        return Object.entries(filter).every(([name, value]) => {
+            const held = (entity as Record<string, unknown>)[name];
+            // A list of values means any of them, and an empty one matches nothing
+            return isAnyOfFilter(value) ? value.includes(held as never) : held === value;
+        });
     }
 
     async find(filter: Filter<T> = {}): Promise<T[]> {
